@@ -1089,7 +1089,7 @@ SELECT v.username, v.full_name, v.email, r.role_id, NULL
 ON CONFLICT (username) DO NOTHING;
 
 -- ============================================================================
-
+-- 020  SEED: DEMO CUSTOMERS, PRODUCTS & PRICE HISTORY
 -- ============================================================================
 INSERT INTO customer (custno, custname, address, payterm) VALUES
     ('C0083', 'Demo Retail Corp',   '1 Demo Street, Taguig, Metro Manila', '30D'),
@@ -1122,7 +1122,7 @@ SELECT prodCode, DATE '2011-01-01', ROUND(unitPrice * 1.05, 2)
 ON CONFLICT (prodCode, effDate) DO NOTHING;
 
 -- ============================================================================
-
+-- 030  SEED: HR DEMO DATA & DEMO APPLICATION USERS
 -- ============================================================================
 INSERT INTO employee (empno, lastname, firstname, gender, birthdate, hiredate, sepDate) VALUES
     ('00065', 'Reyes',   'Camille', 'F', '1991-04-12', '2011-04-18', NULL),
