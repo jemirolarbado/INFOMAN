@@ -944,7 +944,7 @@ BEGIN
 END $$;
 
 -- ============================================================================
-
+-- 007  INDEXES (SEARCH + FK + AUDIT)
 -- ============================================================================
 CREATE INDEX idx_jobhistory_deptcode  ON jobHistory (deptCode);
 CREATE INDEX idx_jobhistory_jobcode   ON jobHistory (jobCode);
