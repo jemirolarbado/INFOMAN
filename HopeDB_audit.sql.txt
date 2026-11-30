@@ -780,7 +780,7 @@ SELECT s.transNo, s.salesDate, s.custNo, sd.prodCode, sd.quantity,
                       ORDER BY h.effDate DESC LIMIT 1) pr ON TRUE;
 
 -- ============================================================================
-
+-- 005  HR VALIDATION & EMPLOYEE CURRENT JOB / DEPARTMENT VIEW
 -- ============================================================================
 ALTER TABLE jobHistory
     ADD CONSTRAINT uq_jobhistory_emp_effdate UNIQUE (empNo, effDate);
