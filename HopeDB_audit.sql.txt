@@ -30,7 +30,7 @@ DROP TABLE IF EXISTS department CASCADE;
 DROP TABLE IF EXISTS employee CASCADE;
 
 -- ============================================================================
-
+-- 001  HOPE BASE TABLES & SAMPLE DATA
 -- ============================================================================
 CREATE TABLE employee (
     empno     VARCHAR(5) NOT NULL PRIMARY KEY,
