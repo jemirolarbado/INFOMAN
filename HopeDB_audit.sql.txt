@@ -615,7 +615,7 @@ RETURNS BOOLEAN LANGUAGE sql STABLE AS $$
 $$;
 
 -- ============================================================================
-
+-- 003  PASSWORD RESET / SET-PASSWORD TOKENS
 -- ============================================================================
 CREATE TABLE password_reset_token (
     token_id   BIGSERIAL PRIMARY KEY,
