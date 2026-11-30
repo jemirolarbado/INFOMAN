@@ -1,7 +1,9 @@
--- HOPE, INC. — COMPLETE MERGED DATABASE & SEED SCRIPT (SUPABASE / POSTGRESQL)
+-- HOPE, INC. (SUPABASE / POSTGRESQL)
 -- Conceptualized by JEREMIAS C. ESPERANZA - NEU CCS - Information Management
--- Includes: Migrations 001–007 + Seeds 010, 011, 020, 030
 
+-- ============================================================================
+-- 000  CLEAN RESET (Safe to re-run in Supabase SQL Editor)
+-- ============================================================================
 DROP VIEW IF EXISTS vw_sales_detail_priced CASCADE;
 DROP VIEW IF EXISTS vw_product_current_price CASCADE;
 DROP VIEW IF EXISTS vw_product_active CASCADE;
