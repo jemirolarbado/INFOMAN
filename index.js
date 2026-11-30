@@ -331,7 +331,7 @@
     return authShell(left, card);
   }
 
-  function reset(S) {
+ function reset(S) {
     var isUpdateMode = window.location.hash.includes('access_token') || S.isPasswordUpdate;
     var title = isUpdateMode ? 'Set new password' : 'Reset password';
     var sub = isUpdateMode ? 'Enter your new secure password below.' : 'We will send you a secure link to reset it.';
@@ -343,7 +343,7 @@
     var card = '<form class="auth-card" data-form="' + (isUpdateMode ? 'update_password' : 'reset') + '" novalidate>' +
       '<span class="icon-tile">' + ic('lock', 26) + '</span>' +
       '<div><h2>' + title + '</h2><div class="sub">' + sub + '</div></div>' +
-      (S.resetSent ? '<div class="msg msg-ok" role="status">If an account exists for <b>' + esc(S.resetSent) + '</b>, a reset email is on its way. Check your inbox!</div>' : '') +
+      (S.resetSent ? '<div class="msg msg-ok" role="status">A reset email is on its way. please check your inbox</div>' : '') +
       (!isUpdateMode ?
         '<div class="field"><label for="p-email">Email address</label><input class="input" id="p-email" type="email" autocomplete="email" required></div>' :
         '<div class="field"><label for="new-pw">New Password</label><input class="input" id="new-pw" type="password" required></div>'
@@ -792,14 +792,29 @@
     go('login');
   }
 
-  async function doReset() {
+ async function doReset() {
     var email = val('p-email').toLowerCase();
+    S.resetSent = null;
+
     if (!EMAIL_RE.test(email)) {
-      return formError('Enter a valid email address.');
+      render();
+      return formError('invalid email');
     }
 
     if (!db) {
+      render();
       return formError('Unable to connect to Supabase. Please try again.');
+    }
+
+    // Check if the email exists in app_users before sending a reset link
+    var userCheck = await db.from('app_users').select('id').ilike('email', email).maybeSingle();
+    if (userCheck.error) {
+      render();
+      return formError(userCheck.error.message);
+    }
+    if (!userCheck.data) {
+      render();
+      return formError('invalid email');
     }
 
     var res = await db.auth.resetPasswordForEmail(email, {
@@ -807,6 +822,7 @@
     });
 
     if (res.error) {
+      render();
       return formError(res.error.message);
     }
 
