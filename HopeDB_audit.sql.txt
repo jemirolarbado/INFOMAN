@@ -848,7 +848,7 @@ LEFT JOIN job j             ON rh.jobCode = j.jobCode
 LEFT JOIN department d      ON rh.deptCode = d.deptCode;
 
 -- ============================================================================
-
+-- 006  AUDIT_LOG & AUDIT_USER() TRIGGERS
 -- ============================================================================
 CREATE TABLE audit_log (
     audit_id     BIGSERIAL PRIMARY KEY,
