@@ -692,7 +692,7 @@ END;
 $$;
 
 -- ============================================================================
-
+-- 004  CUSTOMER / PRODUCT SOFT DELETE & PRICE HISTORY
 -- ============================================================================
 ALTER TABLE customer
     ALTER COLUMN custname SET NOT NULL,
