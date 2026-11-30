@@ -985,7 +985,7 @@ CREATE INDEX idx_audit_user_time       ON audit_log (app_user_id, changed_at DES
 CREATE INDEX idx_audit_changed_at      ON audit_log (changed_at DESC);
 
 -- ============================================================================
-
+-- 010  SEED: RBAC MODULES, 36 RIGHTS & DEFAULT ROLES
 -- ============================================================================
 SELECT set_config('app.current_username', 'seed', false);
 
