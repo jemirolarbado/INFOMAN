@@ -1074,7 +1074,7 @@ SELECT r.role_id, g.right_id
 ON CONFLICT DO NOTHING;
 
 -- ============================================================================
-
+-- 011  SEED: TEAM SUPERADMINS (Edit rows with your team's details)
 -- ============================================================================
 INSERT INTO app_user (username, full_name, email, role_id, password_hash)
 SELECT v.username, v.full_name, v.email, r.role_id, NULL
