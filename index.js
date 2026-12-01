@@ -3861,4 +3861,5 @@ function roleHeaderBadge() {
     clearInterval(navTimer);
   });
 })(window);
+  })(window);
 
