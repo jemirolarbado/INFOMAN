@@ -846,9 +846,7 @@ async function doVerifyOtp() {
   // Mark this auth user as OTP-verified in Supabase metadata
   await db.auth.updateUser({ data: { otp_verified: true } });
 
-  var authUser = (res.data && res.data.user) || {};
-  var newProfile = {
-    id: authUser.id || S.verifyOtp.userId || ('u-' + Date.now()),
+ var newProfile = {
     first: S.verifyOtp.first,
     last: S.verifyOtp.last,
     email: S.verifyOtp.email,
@@ -857,7 +855,11 @@ async function doVerifyOtp() {
     rights: H.defaultRights ? H.defaultRights('User') : []
   };
 
-  var ins = await db.from('app_users').upsert([newProfile], { onConflict: 'email' });
+  var existingRow = await db.from('app_users').select('id').ilike('email', S.verifyOtp.email).maybeSingle();
+  var ins = existingRow.data
+    ? await db.from('app_users').update(newProfile).eq('id', existingRow.data.id)
+    : await db.from('app_users').insert([newProfile]);
+
   if (ins.error) {
     return formError('Email verified, but failed to create approval request: ' + ins.error.message);
   }
