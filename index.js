@@ -843,6 +843,9 @@ async function doVerifyOtp() {
     return formError('Invalid or expired OTP code. Please check your email and try again.');
   }
 
+  // Mark this auth user as OTP-verified in Supabase metadata
+  await db.auth.updateUser({ data: { otp_verified: true } });
+
   var authUser = (res.data && res.data.user) || {};
   var newProfile = {
     id: authUser.id || S.verifyOtp.userId || ('u-' + Date.now()),
@@ -901,8 +904,17 @@ async function doGoogleAuth() {
 
   var existing = await db.from('app_users').select('*').ilike('email', email).maybeSingle();
 
-  // Step 1: New Google user -> send 6-digit OTP to Gmail before creating Pending profile
-  if (!existing.data) {
+  // Already approved by Admin/CEO -> go straight to Dashboard
+  if (existing.data && existing.data.status === 'Active') {
+    S.me = existing.data;
+    window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
+    go('dashboard');
+    return true;
+  }
+
+  // Step 1: Google user has NOT completed the 6-digit email OTP yet
+  var otpDone = user.user_metadata && user.user_metadata.otp_verified === true;
+  if (!otpDone) {
     var fullName = (user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)) || '';
     var parts = fullName.trim().split(/\s+/);
     var first = parts[0] || email.split('@')[0];
@@ -933,19 +945,12 @@ async function doGoogleAuth() {
     return true;
   }
 
-  // Step 2: Already verified OTP, waiting for Admin/CEO approval
-  if (existing.data.status !== 'Active') {
-    await db.auth.signOut();
-    window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
-    S.flash = { kind: 'warn', text: 'Your account is still ' + existing.data.status + '. Please wait for Admin/CEO approval.' };
-    go('login');
-    return true;
-  }
-
-  // Approved Active user -> Dashboard
-  S.me = existing.data;
+  // Step 2: OTP is verified, waiting for Admin/CEO approval
+  await db.auth.signOut();
   window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
-  go('dashboard');
+  var statusText = (existing.data && existing.data.status) || 'Pending';
+  S.flash = { kind: 'warn', text: 'Your account is still ' + statusText + '. Please wait for Admin/CEO approval.' };
+  go('login');
   return true;
 }
   
