@@ -344,7 +344,7 @@
   }
 
  function reset(S) {
-    var isUpdateMode = window.location.hash.includes('access_token') || S.isPasswordUpdate;
+    var isUpdateMode = window.location.hash.includes('type=recovery') || S.isPasswordUpdate;
     var title = S.passwordResetDone ? 'Password reset' : isUpdateMode ? 'Set new password' : 'Reset password';
     var sub = S.passwordResetDone
       ? ''
@@ -1179,7 +1179,7 @@ function go(to) {
   });
 
   // Check URL hash for password reset redirect link or restore saved session
-  if (window.location.hash && window.location.hash.includes('access_token')) {
+  if (window.location.hash && window.location.hash.includes('type=recovery')) {
     S.screen = 'reset';
     S.isPasswordUpdate = true;
   } else {
