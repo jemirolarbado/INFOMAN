@@ -823,56 +823,55 @@ function go(to) {
     render();
   }
 
-  async function doVerifyOtp() {
-    if (!S.verifyOtp) return;
-    var token = val('r-otp').trim();
-    if (!/^\d{6}$/.test(token)) {
-      return formError('Please enter the 6-digit OTP code sent to your email.');
-    }
-
-    var res = await db.auth.verifyOtp({
-      email: S.verifyOtp.email,
-      token: token,
-      type: 'signup'
-    });
-
-    if (res.error) {
-      return formError('Invalid or expired OTP code. Please check your email and try again.');
-    }
-
-    var authUser = (res.data && res.data.user) || {};
-    var newProfile = {
-      id: authUser.id || S.verifyOtp.userId || ('u-' + Date.now()),
-      first: S.verifyOtp.first,
-      last: S.verifyOtp.last,
-      email: S.verifyOtp.email,
-      role: 'User',
-      status: 'Pending',
-      rights: H.defaultRights ? H.defaultRights('User') : []
-    };
-
-    var ins = await db.from('app_users').upsert([newProfile], { onConflict: 'email' });
-    if (ins.error) {
-      return formError('Email verified, but failed to create approval request: ' + ins.error.message);
-    }
-
-    await db.auth.signOut();
-    S.verifyOtp = null;
-    S.flash = { kind: 'ok', text: 'Email verified! Your registration has been sent to the Admin/CEO for approval.' };
-    go('login');
+async function doVerifyOtp() {
+  if (!S.verifyOtp) return;
+  var token = val('r-otp').trim();
+  if (!/^\d{6}$/.test(token)) {
+    return formError('Please enter the 6-digit OTP code sent to your email.');
   }
 
-  async function resendOtp() {
-    if (!S.verifyOtp || !db) return;
-    var res = await db.auth.resend({
-      type: 'signup',
-      email: S.verifyOtp.email
-    });
-    if (res.error) return formError(res.error.message);
-    var errEl = document.getElementById('form-error');
-    if (errEl) errEl.hidden = true;
-    alert('A new 6-digit OTP code has been sent to ' + S.verifyOtp.email);
+  var res = await db.auth.verifyOtp({
+    email: S.verifyOtp.email,
+    token: token,
+    type: S.verifyOtp.otpType || 'signup'
+  });
+
+  if (res.error) {
+    return formError('Invalid or expired OTP code. Please check your email and try again.');
   }
+
+  var authUser = (res.data && res.data.user) || {};
+  var newProfile = {
+    id: authUser.id || S.verifyOtp.userId || ('u-' + Date.now()),
+    first: S.verifyOtp.first,
+    last: S.verifyOtp.last,
+    email: S.verifyOtp.email,
+    role: 'User',
+    status: 'Pending',
+    rights: H.defaultRights ? H.defaultRights('User') : []
+  };
+
+  var ins = await db.from('app_users').upsert([newProfile], { onConflict: 'email' });
+  if (ins.error) {
+    return formError('Email verified, but failed to create approval request: ' + ins.error.message);
+  }
+
+  await db.auth.signOut();
+  S.verifyOtp = null;
+  S.flash = { kind: 'ok', text: 'Email verified! Your registration has been sent to the Admin/CEO for approval.' };
+  go('login');
+}
+
+async function resendOtp() {
+  if (!S.verifyOtp || !db) return;
+  var res = S.verifyOtp.otpType === 'email'
+    ? await db.auth.signInWithOtp({ email: S.verifyOtp.email, options: { shouldCreateUser: false } })
+    : await db.auth.resend({ type: 'signup', email: S.verifyOtp.email });
+  if (res.error) return formError(res.error.message);
+  var errEl = document.getElementById('form-error');
+  if (errEl) errEl.hidden = true;
+  alert('A new 6-digit OTP code has been sent to ' + S.verifyOtp.email);
+}
 
   async function doGoogleAuth() {
     if (!db) return formError('Unable to connect to Supabase. Please try again.');
@@ -884,55 +883,60 @@ function go(to) {
   }
 
   async function handleOAuthSession() {
-    if (!db) return false;
-    var sessRes = await db.auth.getSession();
-    var session = sessRes.data && sessRes.data.session;
-    if (!session || !session.user) return false;
-    if (window.location.hash.includes('type=recovery') || S.isPasswordUpdate) return false;
+  if (!db) return false;
+  var sessRes = await db.auth.getSession();
+  var session = sessRes.data && sessRes.data.session;
+  if (!session || !session.user) return false;
+  if (window.location.hash.includes('type=recovery') || S.isPasswordUpdate) return false;
 
-    var user = session.user;
-    var email = (user.email || '').toLowerCase();
-    if (!email) return false;
+  var user = session.user;
+  var email = (user.email || '').toLowerCase();
+  if (!email) return false;
 
-    var existing = await db.from('app_users').select('*').ilike('email', email).maybeSingle();
+  var existing = await db.from('app_users').select('*').ilike('email', email).maybeSingle();
 
-    if (!existing.data) {
-      var fullName = (user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)) || '';
-      var parts = fullName.trim().split(/\s+/);
-      var first = parts[0] || email.split('@')[0];
-      var last = parts.slice(1).join(' ') || 'User';
+  // Step 1: Brand-new Google user -> send 6-digit OTP to their email first
+  if (!existing.data) {
+    var fullName = (user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)) || '';
+    var parts = fullName.trim().split(/\s+/);
+    var first = parts[0] || email.split('@')[0];
+    var last = parts.slice(1).join(' ') || 'User';
 
-      var newProfile = {
-        id: user.id,
-        first: first,
-        last: last,
-        email: email,
-        role: 'User',
-        status: 'Pending',
-        rights: H.defaultRights ? H.defaultRights('User') : []
-      };
-
-      await db.from('app_users').upsert([newProfile], { onConflict: 'email' });
-      await db.auth.signOut();
-      window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
-      S.flash = { kind: 'ok', text: 'Google account registered! Your account is Pending Admin/CEO approval.' };
-      go('login');
-      return true;
-    }
-
-    if (existing.data.status !== 'Active') {
-      await db.auth.signOut();
-      window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
-     S.flash = { kind: 'warn', text: 'Your account is still ' + existing.data.status + '. Please wait for Admin/CEO approval.' };
-      go('login');
-      return true;
-    }
-
-    S.me = existing.data;
+    await db.auth.signOut();
     window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
-    go('dashboard');
+
+    // Send 6-digit OTP code to their Gmail inbox
+    await db.auth.signInWithOtp({
+      email: email,
+      options: { shouldCreateUser: false }
+    });
+
+    S.verifyOtp = {
+      email: email,
+      first: first,
+      last: last,
+      userId: user.id,
+      otpType: 'email'
+    };
+    go('register');
     return true;
   }
+
+  // Step 2: Existing Google user waiting for Admin/CEO approval
+  if (existing.data.status !== 'Active') {
+    await db.auth.signOut();
+    window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
+    S.flash = { kind: 'warn', text: 'Your account is still ' + existing.data.status + '. Please wait for Admin/CEO approval.' };
+    go('login');
+    return true;
+  }
+
+  // Approved Active user -> go to Dashboard
+  S.me = existing.data;
+  window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
+  go('dashboard');
+  return true;
+}
 
  async function doReset() {
     var email = val('p-email').toLowerCase();
