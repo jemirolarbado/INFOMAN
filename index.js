@@ -237,7 +237,7 @@
   }
 
   function googleBtn() {
-    return '<button type="button" class="btn btn-outline btn-block" data-act="stub" data-arg="Sign in with Google"><span class="g-icon" aria-hidden="true">G</span>Continue with Google</button>';
+    return '<button type="button" class="btn btn-outline btn-block" data-act="google-auth"><span class="g-icon" aria-hidden="true">G</span>Continue with Google</button>';
   }
 
   function moduleCard(cls, icon, title, text) {
@@ -277,10 +277,22 @@
 
   var TICK = ic('check', 22);
 
-  function register() {
+ function register() {
     var left = '<h1 id="focus" tabindex="-1">Join the workspace.</h1>' +
-      '<p>Create an account in under a minute. An Admin then approves it and opens the modules you need.</p>' +
-      '<ul class="auth-list"><li>' + TICK + 'Starts with User access</li><li>' + TICK + 'An Admin approves new accounts</li><li>' + TICK + 'Rights are granted per module</li></ul>';
+      '<p>Create an account in under a minute. Verify your email with a 6-digit code, then an Admin approves it.</p>' +
+      '<ul class="auth-list"><li>' + TICK + 'Starts with User access</li><li>' + TICK + 'Verify via 6-digit Gmail OTP</li><li>' + TICK + 'An Admin approves new accounts</li></ul>';
+
+    if (S.verifyOtp) {
+      var otpCard = '<form class="auth-card" data-form="verify_otp" novalidate>' +
+        '<div><h2>Verify your email</h2><div class="sub">We sent a confirmation email with a 6-digit OTP code to <b>' + H.esc(S.verifyOtp.email) + '</b>.</div></div>' +
+        '<div class="msg msg-note">Check your Gmail inbox and enter the 6-digit OTP below to send your registration to Admin/CEO for approval.</div>' +
+        '<div class="field"><label for="r-otp">6-digit OTP Code</label><input class="input" id="r-otp" type="text" inputmode="numeric" maxlength="6" placeholder="123456" required></div>' +
+        '<div class="msg msg-err" id="form-error" role="alert" hidden></div>' +
+        '<button type="submit" class="btn btn-primary btn-block">Verify OTP & Submit Registration</button>' +
+        '<div class="center-txt">Didn\'t receive the email? <button type="button" class="link" data-act="resend-otp">Resend OTP</button> · <button type="button" class="link" data-act="go" data-arg="register">Change email</button></div>' +
+      '</form>';
+      return authShell(left, otpCard);
+    }
 
     var card = '<form class="auth-card" data-form="register" novalidate>' +
       '<div><h2>Create your account</h2><div class="sub">Takes less than a minute.</div></div>' +
@@ -333,12 +345,30 @@
 
  function reset(S) {
     var isUpdateMode = window.location.hash.includes('access_token') || S.isPasswordUpdate;
-    var title = isUpdateMode ? 'Set new password' : 'Reset password';
-    var sub = isUpdateMode ? 'Enter your new secure password below.' : 'We will send you a secure link to reset it.';
+    var title = S.passwordResetDone ? 'Password reset' : isUpdateMode ? 'Set new password' : 'Reset password';
+    var sub = S.passwordResetDone
+      ? ''
+      : isUpdateMode
+        ? 'Enter your new secure password below.'
+        : 'We will send you a secure link to reset it.';
 
     var left = '<h1 id="focus" tabindex="-1">Locked out? No problem.</h1>' +
       '<p>We will e-mail a secure reset link. It expires after a short time, so use it soon.</p>' +
-      '<ol class="auth-steps"><li class="on"><b>1</b>Enter your account email</li><li><b>2</b>Open the link in your inbox</li><li><b>3</b>Choose a new password</li></ol>';
+      '<ol class="auth-steps">' +
+        '<li class="' + (!isUpdateMode && !S.passwordResetDone ? 'on' : '') + '"><b>1</b>Enter your account email</li>' +
+        '<li><b>2</b>Open the link in your inbox</li>' +
+        '<li class="' + (isUpdateMode || S.passwordResetDone ? 'on' : '') + '"><b>3</b>Choose a new password</li>' +
+      '</ol>';
+
+    if (S.passwordResetDone) {
+      var doneCard = '<div class="auth-card">' +
+        '<span class="icon-tile">' + ic('check', 26) + '</span>' +
+        '<div><h2>' + title + '</h2></div>' +
+        '<div class="msg msg-ok" role="status">You have successfully reset your password</div>' +
+        '<button type="button" class="btn btn-primary btn-block" data-act="go" data-arg="login">Back to log in</button>' +
+      '</div>';
+      return authShell(left, doneCard);
+    }
 
     var card = '<form class="auth-card" data-form="' + (isUpdateMode ? 'update_password' : 'reset') + '" novalidate>' +
       '<span class="icon-tile">' + ic('lock', 26) + '</span>' +
@@ -571,7 +601,7 @@
   var toastEl = document.getElementById('toast');
   var toastTimer = null;
 
-  var S = {
+ var S = {
     screen: 'landing',
     me: null,
     users: H.loadUsersLocal(),
@@ -580,6 +610,8 @@
     flash: null,
     resetSent: null,
     isPasswordUpdate: false,
+    passwordResetDone: false,
+    verifyOtp: null,
     log: []
   };
 
@@ -645,17 +677,23 @@
     if (S.modal && S.modal.type === 'rights') syncRights();
   }
 
-  function go(to) {
+function go(to) {
     S.screen = to;
     S.modal = null;
     if (to !== 'login') S.flash = null;
-    if (to !== 'reset') S.resetSent = null;
+    if (to !== 'reset') {
+      S.resetSent = null;
+      S.passwordResetDone = false;
+    }
+    if (to !== 'register') {
+      S.verifyOtp = null;
+    }
     render();
     window.scrollTo(0, 0);
     var f = document.getElementById('focus');
     if (f) f.focus({ preventScroll: true });
   }
-
+  
   function openModal(modal) {
     S.modal = modal;
     render();
@@ -753,43 +791,147 @@
     if (!EMAIL_RE.test(email)) return formError('Enter a valid email address.');
     if (!pw || pw.length < 6) return formError('Password must be at least 6 characters.');
     if (pw !== repw) return formError('Passwords do not match.');
+    if (!db) return formError('Unable to connect to Supabase. Please try again.');
 
-    if (db) {
-      var existing = await db.from('app_users').select('id').ilike('email', email).maybeSingle();
-      if (existing.data) {
-        return formError('An account with that email already exists.');
-      }
-
-      var authRes = await db.auth.signUp({
-        email: email,
-        password: pw,
-        options: { data: { first: first, last: last } }
-      });
-
-      if (authRes.error) {
-        if (authRes.error.message.toLowerCase().includes('already registered')) {
-          return formError('An account with that email already exists.');
-        }
-        return formError('Registration Error: ' + authRes.error.message);
-      }
-
-      var newUser = { first: first, last: last, email: email, role: 'User', status: 'Pending', rights: H.defaultRights('User') };
-      var dbRes = await db.from('app_users').insert([newUser]).select();
-      if (dbRes.error) {
-        return formError('An account with that email already exists.');
-      }
-      if (dbRes.data && dbRes.data[0]) newUser = dbRes.data[0];
-      S.users.push(newUser);
-    } else {
-      if (S.users.some(function (x) { return x.email.toLowerCase() === email; })) {
-        return formError('An account with that email already exists.');
-      }
-      S.users.push({ id: H.nextId(S.users), first: first, last: last, email: email, role: 'User', status: 'Pending', rights: H.defaultRights('User') });
+    var existing = await db.from('app_users').select('id').ilike('email', email).maybeSingle();
+    if (existing.data) {
+      return formError('An account with that email already exists.');
     }
 
-    persist();
-    S.flash = { kind: 'ok', text: 'Account created! An Admin must approve your pending account before sign in.' };
+    var authRes = await db.auth.signUp({
+      email: email,
+      password: pw,
+      options: { data: { first: first, last: last } }
+    });
+
+    if (authRes.error) {
+      if (authRes.error.message.toLowerCase().includes('already registered')) {
+        return formError('An account with that email already exists.');
+      }
+      return formError('Registration Error: ' + authRes.error.message);
+    }
+
+    if (authRes.data && authRes.data.user && Array.isArray(authRes.data.user.identities) && authRes.data.user.identities.length === 0) {
+      return formError('An account with that email already exists.');
+    }
+
+    S.verifyOtp = {
+      email: email,
+      first: first,
+      last: last
+    };
+    render();
+  }
+
+  async function doVerifyOtp() {
+    if (!S.verifyOtp) return;
+    var token = val('r-otp').trim();
+    if (!/^\d{6}$/.test(token)) {
+      return formError('Please enter the 6-digit OTP code sent to your email.');
+    }
+
+    var res = await db.auth.verifyOtp({
+      email: S.verifyOtp.email,
+      token: token,
+      type: 'signup'
+    });
+
+    if (res.error) {
+      return formError('Invalid or expired OTP code. Please check your email and try again.');
+    }
+
+    var authUser = (res.data && res.data.user) || {};
+    var newProfile = {
+      id: authUser.id || S.verifyOtp.userId || ('u-' + Date.now()),
+      first: S.verifyOtp.first,
+      last: S.verifyOtp.last,
+      email: S.verifyOtp.email,
+      role: 'User',
+      status: 'Pending',
+      rights: H.defaultRights ? H.defaultRights('User') : []
+    };
+
+    var ins = await db.from('app_users').upsert([newProfile], { onConflict: 'email' });
+    if (ins.error) {
+      return formError('Email verified, but failed to create approval request: ' + ins.error.message);
+    }
+
+    await db.auth.signOut();
+    S.verifyOtp = null;
+    S.flash = { kind: 'ok', text: 'Email verified! Your registration has been sent to the Admin/CEO for approval.' };
     go('login');
+  }
+
+  async function resendOtp() {
+    if (!S.verifyOtp || !db) return;
+    var res = await db.auth.resend({
+      type: 'signup',
+      email: S.verifyOtp.email
+    });
+    if (res.error) return formError(res.error.message);
+    var errEl = document.getElementById('form-error');
+    if (errEl) errEl.hidden = true;
+    alert('A new 6-digit OTP code has been sent to ' + S.verifyOtp.email);
+  }
+
+  async function doGoogleAuth() {
+    if (!db) return formError('Unable to connect to Supabase. Please try again.');
+    var res = await db.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: 'https://jemirolarbado.github.io/INFOMAN/' }
+    });
+    if (res.error) return formError(res.error.message);
+  }
+
+  async function handleOAuthSession() {
+    if (!db) return false;
+    var sessRes = await db.auth.getSession();
+    var session = sessRes.data && sessRes.data.session;
+    if (!session || !session.user) return false;
+    if (window.location.hash.includes('type=recovery') || S.isPasswordUpdate) return false;
+
+    var user = session.user;
+    var email = (user.email || '').toLowerCase();
+    if (!email) return false;
+
+    var existing = await db.from('app_users').select('*').ilike('email', email).maybeSingle();
+
+    if (!existing.data) {
+      var fullName = (user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)) || '';
+      var parts = fullName.trim().split(/\s+/);
+      var first = parts[0] || email.split('@')[0];
+      var last = parts.slice(1).join(' ') || 'User';
+
+      var newProfile = {
+        id: user.id,
+        first: first,
+        last: last,
+        email: email,
+        role: 'User',
+        status: 'Pending',
+        rights: H.defaultRights ? H.defaultRights('User') : []
+      };
+
+      await db.from('app_users').upsert([newProfile], { onConflict: 'email' });
+      await db.auth.signOut();
+      window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
+      S.flash = { kind: 'ok', text: 'Google account registered! Your account is Pending Admin/CEO approval.' };
+      go('login');
+      return true;
+    }
+
+    if (existing.data.status !== 'Active') {
+      await db.auth.signOut();
+      window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
+     S.flash = { kind: 'warn', text: 'Your account is still ' + existing.data.status + '. Please wait for Admin/CEO approval.' };
+      go('login');
+      return true;
+    }
+
+    S.me = existing.data;
+    window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
+    go('dashboard');
+    return true;
   }
 
  async function doReset() {
@@ -851,14 +993,12 @@
       return formError(res.error.message);
     }
 
+    await db.auth.signOut();
     window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
     S.isPasswordUpdate = false;
     S.resetSent = null;
-    S.flash = {
-      kind: 'ok',
-      text: 'Password updated successfully! You can now sign in.'
-    };
-    go('login');
+    S.passwordResetDone = true;
+    render();
   }
 
   function applyStatus(target, to) {
@@ -962,8 +1102,10 @@
     var arg = el.getAttribute('data-arg');
     var id = parseInt(arg, 10);
 
-    switch (act) {
+   switch (act) {
       case 'go': go(arg); break;
+      case 'google-auth': doGoogleAuth(); break;
+      case 'resend-otp': resendOtp(); break;
       case 'logout':
         S.me = null;
         S.modal = null;
@@ -1009,6 +1151,7 @@
     var id = parseInt(form.getAttribute('data-id'), 10);
     if (kind === 'login') doLogin();
     else if (kind === 'register') doRegister();
+    else if (kind === 'verify_otp') doVerifyOtp();
     else if (kind === 'reset') doReset();
     else if (kind === 'update_password') doUpdatePassword();
     else if (kind === 'edit') saveEdit(id);
@@ -1055,6 +1198,7 @@
     S.users = users;
 
     if (db && !S.isPasswordUpdate) {
+      if (await handleOAuthSession()) return;
       try {
         var sessRes = await db.auth.getSession();
         if (sessRes.data && sessRes.data.session && sessRes.data.session.user) {
@@ -3718,4 +3862,3 @@ function roleHeaderBadge() {
   });
 })(window);
 
-})(window);
