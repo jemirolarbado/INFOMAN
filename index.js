@@ -664,14 +664,17 @@
       if (!ok) S.modal = null;
     }
 
-    switch (S.screen) {
-      case 'register': html = V.register(S); break;
-      case 'login': html = V.login(S); break;
-      case 'reset': html = V.reset(S); break;
-      case 'dashboard': html = V.dashboard(S); break;
-      case 'users': html = V.users(S); break;
-      default: html = V.landing(S);
-    }
+   switch (S.screen) {
+    case 'register': html = V.register(S); break;
+    case 'login': html = V.login(S); break;
+    case 'reset': html = V.reset(S); break;
+    case 'oauth_loading':
+      html = '<div class="auth"><main class="auth-right" style="grid-column:1/-1"><div class="auth-card" style="text-align:center"><h2>Connecting your Google account...</h2><div class="sub">Sending 6-digit verification code to your email. Please wait.</div></div></main></div>';
+      break;
+    case 'dashboard': html = V.dashboard(S); break;
+    case 'users': html = V.users(S); break;
+    default: html = V.landing(S);
+  }
     appEl.innerHTML = html + V.modal(S);
     document.title = TITLES[S.screen] || TITLES.landing;
     if (S.modal && S.modal.type === 'rights') syncRights();
@@ -865,7 +868,7 @@ async function doVerifyOtp() {
 async function resendOtp() {
   if (!S.verifyOtp || !db) return;
   var res = S.verifyOtp.otpType === 'email'
-    ? await db.auth.signInWithOtp({ email: S.verifyOtp.email, options: { shouldCreateUser: false } })
+    ? await db.auth.signInWithOtp({ email: S.verifyOtp.email, options: { shouldCreateUser: true } })
     : await db.auth.resend({ type: 'signup', email: S.verifyOtp.email });
   if (res.error) return formError(res.error.message);
   var errEl = document.getElementById('form-error');
@@ -873,16 +876,19 @@ async function resendOtp() {
   alert('A new 6-digit OTP code has been sent to ' + S.verifyOtp.email);
 }
 
-  async function doGoogleAuth() {
-    if (!db) return formError('Unable to connect to Supabase. Please try again.');
-    var res = await db.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: 'https://jemirolarbado.github.io/INFOMAN/' }
-    });
-    if (res.error) return formError(res.error.message);
-  }
+async function doGoogleAuth() {
+  if (!db) return formError('Unable to connect to Supabase. Please try again.');
+  var res = await db.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo: 'https://jemirolarbado.github.io/INFOMAN/',
+      queryParams: { prompt: 'select_account' }
+    }
+  });
+  if (res.error) return formError(res.error.message);
+}
 
-  async function handleOAuthSession() {
+ async function handleOAuthSession() {
   if (!db) return false;
   var sessRes = await db.auth.getSession();
   var session = sessRes.data && sessRes.data.session;
@@ -895,21 +901,26 @@ async function resendOtp() {
 
   var existing = await db.from('app_users').select('*').ilike('email', email).maybeSingle();
 
-  // Step 1: Brand-new Google user -> send 6-digit OTP to their email first
+  // Step 1: New Google user -> send 6-digit OTP to Gmail before creating Pending profile
   if (!existing.data) {
     var fullName = (user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)) || '';
     var parts = fullName.trim().split(/\s+/);
     var first = parts[0] || email.split('@')[0];
     var last = parts.slice(1).join(' ') || 'User';
 
+    var otpRes = await db.auth.signInWithOtp({
+      email: email,
+      options: { shouldCreateUser: true }
+    });
+
     await db.auth.signOut();
     window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
 
-    // Send 6-digit OTP code to their Gmail inbox
-    await db.auth.signInWithOtp({
-      email: email,
-      options: { shouldCreateUser: false }
-    });
+    if (otpRes.error) {
+      S.flash = { kind: 'err', text: 'Could not send OTP email: ' + otpRes.error.message };
+      go('login');
+      return true;
+    }
 
     S.verifyOtp = {
       email: email,
@@ -922,7 +933,7 @@ async function resendOtp() {
     return true;
   }
 
-  // Step 2: Existing Google user waiting for Admin/CEO approval
+  // Step 2: Already verified OTP, waiting for Admin/CEO approval
   if (existing.data.status !== 'Active') {
     await db.auth.signOut();
     window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
@@ -931,13 +942,13 @@ async function resendOtp() {
     return true;
   }
 
-  // Approved Active user -> go to Dashboard
+  // Approved Active user -> Dashboard
   S.me = existing.data;
   window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
   go('dashboard');
   return true;
 }
-
+  
  async function doReset() {
     var email = val('p-email').toLowerCase();
     S.resetSent = null;
@@ -1184,9 +1195,11 @@ async function resendOtp() {
 
   // Check URL hash for password reset redirect link or restore saved session
   if (window.location.hash && window.location.hash.includes('type=recovery')) {
-    S.screen = 'reset';
-    S.isPasswordUpdate = true;
-  } else {
+  S.screen = 'reset';
+  S.isPasswordUpdate = true;
+} else if (window.location.hash && window.location.hash.includes('access_token')) {
+  S.screen = 'oauth_loading';
+} else {
     var savedUser = H.loadSession();
     if (savedUser && !H.signInBlocker(savedUser)) {
       S.me = savedUser;
