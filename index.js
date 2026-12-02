@@ -321,15 +321,12 @@
         '<div><b>User</b><span>Only the modules granted to you</span></div>' +
       '</div>';
 
-    var card = '<form class="auth-card" data-form="login" novalidate>' +
+    var card = '<form class="auth-card" data-form="login" autocomplete="off" novalidate>' +
       '<div><h2>Sign in</h2><div class="sub">Use your Hope, Inc. ERP account.</div></div>' +
       flash(S) +
-        'ceo@hope.com or superadmin@hope.com: Superadmin<br>' +
-        'admin@hope.com or manager@hope.com: Admin<br>' +
-        'user@hope.com: User</div>' +
-    '<div class="field"><label for="l-email">Email address</label><input class="input" id="l-email" type="email" autocomplete="off" placeholder="you@company.com" required> </div>' +
-    '<div class="field"><label for="l-pw">Password</label><div class="input-wrap">' +
-    '<input class="input" id="l-pw" type="password" autocomplete="new-password" placeholder="Enter your password" required>' +
+      '<div class="field"><label for="l-email">Email address</label><input class="input" id="l-email" name="login_email_manual" type="email" autocomplete="off" placeholder="you@company.com" readonly onfocus="this.removeAttribute(\'readonly\');" required></div>' +
+      '<div class="field"><label for="l-pw">Password</label><div class="input-wrap">' +
+        '<input class="input" id="l-pw" name="login_pw_manual" type="password" autocomplete="new-password" placeholder="Enter your password" readonly onfocus="this.removeAttribute(\'readonly\');" required>' +
         '<button type="button" data-act="togglepw" aria-label="Show password">' + ic('eye') + '</button></div></div>' +
       '<div class="check-row"><label><input type="checkbox"> Remember me</label>' +
         '<button type="button" class="link" data-act="go" data-arg="reset">Forgot password?</button></div>' +
