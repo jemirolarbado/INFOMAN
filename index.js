@@ -312,21 +312,25 @@
     return authShell(left, card);
   }
 
-function login(S) {
-  var left = '<h1 id="focus" tabindex="-1">Welcome back.</h1>' +
-    '<p>Sign in to see the modules your role allows. The menu adapts to who you are.</p>' +
-    '<div class="role-cards">' +
-      '<div><b>Superadmin</b><span>Full menu, including System Settings</span></div>' +
-      '<div><b>Admin</b><span>All modules and user rights</span></div>' +
-      '<div><b>User</b><span>Only the modules granted to you</span></div>' +
-    '</div>';
+  function login(S) {
+    var left = '<h1 id="focus" tabindex="-1">Welcome back.</h1>' +
+      '<p>Sign in to see the modules your role allows. The menu adapts to who you are.</p>' +
+      '<div class="role-cards">' +
+        '<div><b>Superadmin</b><span>Full menu, including System Settings</span></div>' +
+        '<div><b>Admin</b><span>All modules and user rights</span></div>' +
+        '<div><b>User</b><span>Only the modules granted to you</span></div>' +
+      '</div>';
 
-  var card = '<form class="auth-card" data-form="login" autocomplete="off" novalidate>' +
+    var card = '<form class="auth-card" data-form="login" novalidate>' +
       '<div><h2>Sign in</h2><div class="sub">Use your Hope, Inc. ERP account.</div></div>' +
       flash(S) +
-      '<div class="field"><label for="l-email">Email address</label><input class="input" id="l-email" name="login_email_manual" type="email" autocomplete="off" placeholder="you@company.com" required></div>' +
+      '<div class="msg msg-warn"><b>Demo accounts</b><br>' +
+        'ceo@hope.com or superadmin@hope.com: Superadmin<br>' +
+        'admin@hope.com or manager@hope.com: Admin<br>' +
+        'user@hope.com: User</div>' +
+      '<div class="field"><label for="l-email">Email address</label><input class="input" id="l-email" type="email" autocomplete="username" value="ceo@hope.com" required></div>' +
       '<div class="field"><label for="l-pw">Password</label><div class="input-wrap">' +
-        '<input class="input" id="l-pw" name="login_pw_manual" type="password" autocomplete="new-password" placeholder="Enter your password" required>' +
+        '<input class="input" id="l-pw" type="password" autocomplete="current-password" value="password123" required>' +
         '<button type="button" data-act="togglepw" aria-label="Show password">' + ic('eye') + '</button></div></div>' +
       '<div class="check-row"><label><input type="checkbox"> Remember me</label>' +
         '<button type="button" class="link" data-act="go" data-arg="reset">Forgot password?</button></div>' +
@@ -336,8 +340,8 @@ function login(S) {
       '<div class="center-txt">New here? <button type="button" class="link" data-act="go" data-arg="register">Create an account</button></div>' +
       '<div class="center-txt"><button type="button" class="link" data-act="resetdemo">Reset demo data</button></div>' +
     '</form>';
-  return authShell(left, card);
-}
+    return authShell(left, card);
+  }
 
  function reset(S) {
     var isUpdateMode = window.location.hash.includes('type=recovery') || S.isPasswordUpdate;
