@@ -328,9 +328,9 @@
         'ceo@hope.com or superadmin@hope.com: Superadmin<br>' +
         'admin@hope.com or manager@hope.com: Admin<br>' +
         'user@hope.com: User</div>' +
-      '<div class="field"><label for="l-email">Email address</label><input class="input" id="l-email" type="email" autocomplete="username" value="ceo@hope.com" required></div>' +
-      '<div class="field"><label for="l-pw">Password</label><div class="input-wrap">' +
-        '<input class="input" id="l-pw" type="password" autocomplete="current-password" value="password123" required>' +
+    '<div class="field"><label for="l-email">Email address</label><input class="input" id="l-email" type="email" autocomplete="off" placeholder="you@company.com" required> </div>' +
+    '<div class="field"><label for="l-pw">Password</label><div class="input-wrap">' +
+    '<input class="input" id="l-pw" type="password" autocomplete="new-password" placeholder="Enter your password" required>' +
         '<button type="button" data-act="togglepw" aria-label="Show password">' + ic('eye') + '</button></div></div>' +
       '<div class="check-row"><label><input type="checkbox"> Remember me</label>' +
         '<button type="button" class="link" data-act="go" data-arg="reset">Forgot password?</button></div>' +
