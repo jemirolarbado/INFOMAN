@@ -312,7 +312,7 @@
     return authShell(left, card);
   }
 
- function login(S) {
+function login(S) {
   var left = '<h1 id="focus" tabindex="-1">Welcome back.</h1>' +
     '<p>Sign in to see the modules your role allows. The menu adapts to who you are.</p>' +
     '<div class="role-cards">' +
@@ -324,9 +324,9 @@
   var card = '<form class="auth-card" data-form="login" autocomplete="off" novalidate>' +
       '<div><h2>Sign in</h2><div class="sub">Use your Hope, Inc. ERP account.</div></div>' +
       flash(S) +
-      '<div class="field"><label for="l-email">Email address</label><input class="input" id="l-email" name="login_email_manual" type="email" autocomplete="off" placeholder="you@company.com" readonly onfocus="this.removeAttribute(\'readonly\')" required></div>' +
+      '<div class="field"><label for="l-email">Email address</label><input class="input" id="l-email" name="login_email_manual" type="email" autocomplete="off" placeholder="you@company.com" required></div>' +
       '<div class="field"><label for="l-pw">Password</label><div class="input-wrap">' +
-        '<input class="input" id="l-pw" name="login_pw_manual" type="password" autocomplete="new-password" placeholder="Enter your password" readonly onfocus="this.removeAttribute(\'readonly\')" required>' +
+        '<input class="input" id="l-pw" name="login_pw_manual" type="password" autocomplete="new-password" placeholder="Enter your password" required>' +
         '<button type="button" data-act="togglepw" aria-label="Show password">' + ic('eye') + '</button></div></div>' +
       '<div class="check-row"><label><input type="checkbox"> Remember me</label>' +
         '<button type="button" class="link" data-act="go" data-arg="reset">Forgot password?</button></div>' +
