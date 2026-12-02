@@ -324,7 +324,6 @@
     var card = '<form class="auth-card" data-form="login" novalidate>' +
       '<div><h2>Sign in</h2><div class="sub">Use your Hope, Inc. ERP account.</div></div>' +
       flash(S) +
-      '<div class="msg msg-warn"><b>Demo accounts</b><br>' +
         'ceo@hope.com or superadmin@hope.com: Superadmin<br>' +
         'admin@hope.com or manager@hope.com: Admin<br>' +
         'user@hope.com: User</div>' +
