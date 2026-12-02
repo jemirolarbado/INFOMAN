@@ -1137,3 +1137,36 @@ table.dense td {
   margin: 0;
   flex-shrink: 0;
 }
+
+
+.modal:not(.modal-lg) > .modal-head {
+  align-items: flex-start;
+  gap: 16px;
+  padding: 24px 28px;
+  margin-bottom: 0;
+}
+.modal:not(.modal-lg) > .modal-head h2 { font-size: 22px; font-weight: 700; }
+.modal:not(.modal-lg) > .modal-sub {
+  padding: 0 28px;
+  font-size: 14px;
+  color: var(--mute);
+}
+.modal:not(.modal-lg) > .modal-body { padding: 24px 28px; }
+form[data-form="edit"] {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+form[data-form="edit"] .modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 20px;
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 720px) {
+  .modal:not(.modal-lg) > .modal-head,
+  .modal:not(.modal-lg) > .modal-body { padding-left: 18px; padding-right: 18px; }
+  form[data-form="edit"] .modal-foot .btn { flex: 1; }
+}
