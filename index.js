@@ -1928,10 +1928,11 @@ async function doGoogleAuth() {
         Hh('00015', 'SA1', 'BR1', '2010-07-05', 36000)]
     };
   }
-  var D;
-  try { D = JSON.parse(window.localStorage.getItem(KEY)); } catch (e) { D = null; }
-  if (!D || !D.emps) D = seed();
-  function save() { try { window.localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) {} }
+var D;
+try { D = JSON.parse(window.localStorage.getItem(KEY)); } catch (e) { D = null; }
+if (!D || !D.emps) D = seed();
+window.__HR_D = D;
+function save() { window.__HR_D = D; try { window.localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) {} }
 
   /* ---------- state + helpers ---------- */
   var R = { tab: 'employees', f: 'active', q: '', dlg: null, prof: null, op: null };
@@ -3141,10 +3142,22 @@ function roleHeaderBadge() {
     if (dlg.kind === 'saleForm') {
       var isEdit = dlg.mode === 'edit';
 var saleDateVal = dlg.vals.saledate || today();
-    var activeCusts = store.customers.filter(function (c) { return !c.is_deleted || c.custno === dlg.vals.custno; });
-    var liveEmps = (typeof D !== 'undefined' && D && Array.isArray(D.emps) && D.emps.length)
-      ? D.emps
+    var hrSource = window.__HR_D;
+    if (!hrSource) {
+      for (var i = 0; i < window.localStorage.length; i++) {
+        var k = window.localStorage.key(i);
+        if (k && k.indexOf('hope_erp_hr') === 0) {
+          try {
+            var p = JSON.parse(window.localStorage.getItem(k));
+            if (p && Array.isArray(p.emps) && p.emps.length) { hrSource = p; break; }
+          } catch (e) {}
+        }
+      }
+    }
+    var liveEmps = (hrSource && Array.isArray(hrSource.emps) && hrSource.emps.length)
+      ? hrSource.emps
       : ((store.hr && store.hr.emps) || []);
+    if (store.hr && Array.isArray(liveEmps)) store.hr.emps = liveEmps;
     if (store.hr && Array.isArray(liveEmps)) store.hr.emps = liveEmps;
     var eligibleEmps = liveEmps.filter(function (e) {
       if (e.empno === dlg.vals.empno) return true;
