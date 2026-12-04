@@ -1285,7 +1285,6 @@ async function doGoogleAuth() {
     products: { table: 'product', list: 'products', key: ['prodcode'] },
     price: { table: 'pricehist', list: 'prices', key: ['prodcode', 'effdate'] }
   };
-   var LATER = ['Sales', 'Reports', 'System Settings'];
 
   var I = {
     search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
@@ -1810,7 +1809,6 @@ async function doGoogleAuth() {
     if (!el || !S || !S.me) return;
     var n = el.getAttribute('data-arg');
     if (n === 'Customers' || n === 'Products') { e.stopPropagation(); openModule(n.toLowerCase()); }
-    else if (LATER.indexOf(n) > -1) { e.stopPropagation(); toast(n + ' arrives in a later sprint.'); }
   }, true);
 
   document.addEventListener('click', function (e) {
@@ -3143,13 +3141,26 @@ function roleHeaderBadge() {
     if (dlg.kind === 'saleForm') {
       var isEdit = dlg.mode === 'edit';
       var saleDateVal = dlg.vals.saledate || today();
-      var activeCusts = store.customers.filter(function (c) { return !c.is_deleted || c.custno === dlg.vals.custno; });
-      var eligibleEmps = (store.hr.emps || []).filter(function (e) {
-        if (e.empno === dlg.vals.empno) return true;
-        if (e.hiredate && e.hiredate > saleDateVal) return false;
-        if (e.sepdate && e.sepdate < saleDateVal) return false;
-        return true;
-      });
+      var saleDateVal = dlg.vals.saledate || today();
+    var activeCusts = store.customers.filter(function (c) { return !c.is_deleted || c.custno === dlg.vals.custno; });
+    var liveEmps = (store.hr && store.hr.emps) || [];
+    try {
+      var rawHr = window.localStorage.getItem('hope_erp_hr_v1');
+      if (rawHr) {
+        var parsedHr = JSON.parse(rawHr);
+        if (parsedHr && Array.isArray(parsedHr.emps) && parsedHr.emps.length) {
+          liveEmps = parsedHr.emps;
+          store.hr = parsedHr;
+        }
+      }
+    } catch (e) {}
+    var eligibleEmps = liveEmps.filter(function (e) {
+      if (e.empno === dlg.vals.empno) return true;
+      if (e.del || e.is_deleted) return false;
+      if (e.hiredate && e.hiredate > saleDateVal) return false;
+      if (e.sepdate && e.sepdate < saleDateVal) return false;
+      return true;
+    });
 
       var errCount = Object.keys(dlg.errs || {}).length;
       var errBanner = errCount
