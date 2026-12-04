@@ -1407,21 +1407,17 @@ async function doGoogleAuth() {
   }
 
   async function write(what, row, key, verb) {
-    var T = TBL[what];
-    if (M.remote) {
-      var payload = Object.assign({}, row);
-      if (!key && (what === 'customers' || what === 'products')) {
-        payload.status = 'A';
-      }
-      if (payload.is_deleted !== undefined) {
-        payload.status = payload.is_deleted ? 'I' : 'A';
-        delete payload.is_deleted;
-      }
-      var q = db.from(T.table), r = key ? await q.update(payload).match(key) : await q.insert([payload]);
-      if (r.error) return r.error.message;
-      await load();
-      return '';
+  var T = TBL[what];
+  if (M.remote) {
+    var payload = Object.assign({}, row);
+    if (!key && payload.is_deleted === undefined) {
+      payload.is_deleted = false;
     }
+    var q = db.from(T.table), r = key ? await q.update(payload).match(key) : await q.insert([payload]);
+    if (r.error) return r.error.message;
+    await load();
+    return '';
+  }
     var list = M.d[T.list];
     var o = key && list.filter(function (x) { return Object.keys(key).every(function (k) { return x[k] === key[k]; }); })[0];
     if (o) Object.assign(o, row); else { o = Object.assign({ is_deleted: false }, row); list.push(o); }
