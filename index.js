@@ -3140,20 +3140,12 @@ function roleHeaderBadge() {
 
     if (dlg.kind === 'saleForm') {
       var isEdit = dlg.mode === 'edit';
-      var saleDateVal = dlg.vals.saledate || today();
-      var saleDateVal = dlg.vals.saledate || today();
+var saleDateVal = dlg.vals.saledate || today();
     var activeCusts = store.customers.filter(function (c) { return !c.is_deleted || c.custno === dlg.vals.custno; });
-    var liveEmps = (store.hr && store.hr.emps) || [];
-    try {
-      var rawHr = window.localStorage.getItem('hope_erp_hr_v1');
-      if (rawHr) {
-        var parsedHr = JSON.parse(rawHr);
-        if (parsedHr && Array.isArray(parsedHr.emps) && parsedHr.emps.length) {
-          liveEmps = parsedHr.emps;
-          store.hr = parsedHr;
-        }
-      }
-    } catch (e) {}
+    var liveEmps = (typeof D !== 'undefined' && D && Array.isArray(D.emps) && D.emps.length)
+      ? D.emps
+      : ((store.hr && store.hr.emps) || []);
+    if (store.hr && Array.isArray(liveEmps)) store.hr.emps = liveEmps;
     var eligibleEmps = liveEmps.filter(function (e) {
       if (e.empno === dlg.vals.empno) return true;
       if (e.del || e.is_deleted) return false;
