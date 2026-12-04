@@ -1170,3 +1170,100 @@ form[data-form="edit"] .modal-foot {
   .modal:not(.modal-lg) > .modal-body { padding-left: 18px; padding-right: 18px; }
   form[data-form="edit"] .modal-foot .btn { flex: 1; }
 }
+
+/* === User Management Spacing & Layout === */
+.users-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tab.on {
+  background: var(--teal);
+  color: #fff;
+}
+
+.tab .count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(16, 32, 30, 0.08);
+}
+
+.tab.on .count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+.user-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.user-cell > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.user-cell b {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.user-cell span {
+  font-size: 13px;
+  color: var(--mute);
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.audit-log {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.audit-log ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.audit-log li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.audit-log li span {
+  font-size: 12px;
+  color: var(--mute);
+  min-width: 64px;
+}
