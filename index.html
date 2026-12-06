@@ -16,11 +16,11 @@
 <noscript><p style="padding:24px;font-family:sans-serif">This prototype needs JavaScript enabled.</p></noscript>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="index.js?v=28"></script>
- <script>
+<script>
   (function () {
     var restoring = false;
 
-    // 1. Track whichever sidebar button matches the current screen automatically
+    // 1. Track ONLY the 5 module screens; clear saved stub whenever on a main/admin screen
     setInterval(function () {
       if (restoring) return;
       var h1 = document.querySelector('main h1, h1');
@@ -28,37 +28,41 @@
       var heading = h1.textContent.trim().toLowerCase();
       if (!heading) return;
 
-      var buttons = document.querySelectorAll('button.nav[data-act]');
-      for (var i = 0; i < buttons.length; i++) {
-        var btn = buttons[i];
-        var label = btn.textContent.trim().toLowerCase();
-        var arg = (btn.getAttribute('data-arg') || '').toLowerCase();
+      // If we are on Dashboard or an Administration screen, clear saved module stub
+      if (
+        heading === 'dashboard' ||
+        heading.indexOf('audit') !== -1 ||
+        heading.indexOf('user management') !== -1 ||
+        heading.indexOf('system settings') !== -1
+      ) {
+        sessionStorage.removeItem('hope_last_stub');
+        return;
+      }
 
-        // Matches "Sales" inside "Sales Management", "Products" inside "Product Management", "Reports" === "Reports", etc.
+      // Otherwise match against the 5 module buttons (Customers, Products, Human Resources, Sales, Reports)
+      var stubs = document.querySelectorAll('button.nav[data-act="stub"]');
+      for (var i = 0; i < stubs.length; i++) {
+        var btn = stubs[i];
+        var label = btn.textContent.trim().toLowerCase();
+        var arg = btn.getAttribute('data-arg');
         var singular = label.endsWith('s') ? label.slice(0, -1) : label;
-        if ((label && heading.indexOf(singular) !== -1) || (arg && heading.indexOf(arg) !== -1)) {
-          sessionStorage.setItem('hope_last_nav', JSON.stringify({
-            act: btn.getAttribute('data-act'),
-            arg: btn.getAttribute('data-arg')
-          }));
+        if (singular && heading.indexOf(singular) !== -1) {
+          sessionStorage.setItem('hope_last_stub', arg);
           break;
         }
       }
     }, 250);
 
-    // 2. On page load, reopen whichever page you were on
+    // 2. On page load, restore the saved module stub (only if one was active)
     window.addEventListener('load', function () {
-      var raw = sessionStorage.getItem('hope_last_nav');
-      if (!raw) return;
-      var saved;
-      try { saved = JSON.parse(raw); } catch (e) { return; }
-      if (!saved || !saved.act || !saved.arg || saved.arg === 'dashboard') return;
+      var savedStub = sessionStorage.getItem('hope_last_stub');
+      if (!savedStub) return;
 
       restoring = true;
       var attempts = 0;
       var timer = setInterval(function () {
         attempts++;
-        var btn = document.querySelector('button.nav[data-act="' + saved.act + '"][data-arg="' + saved.arg + '"]');
+        var btn = document.querySelector('button.nav[data-act="stub"][data-arg="' + savedStub + '"]');
         if (btn && attempts >= 6) {
           clearInterval(timer);
           btn.click();
