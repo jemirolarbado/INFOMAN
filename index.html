@@ -17,8 +17,9 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="index.js?v=28"></script>
   <script>
-
+  // 1. Save whichever sidebar module you click
   document.addEventListener('click', function (e) {
+    if (!e.isTrusted) return; // ignore our own auto-click
     var btn = e.target.closest('[data-act="stub"], [data-act="go"]');
     if (!btn) return;
     var act = btn.getAttribute('data-act');
@@ -27,15 +28,22 @@
     if (act === 'go') sessionStorage.removeItem('saved_tab');
   }, true);
 
-
+  // 2. Wait until the Dashboard and module script finish loading, then open the saved tab
   window.addEventListener('load', function () {
     var saved = sessionStorage.getItem('saved_tab');
-    if (saved) {
-      setTimeout(function () {
-        var btn = document.querySelector('[data-act="stub"][data-arg="' + saved + '"]');
-        if (btn) btn.click();
-      }, 200);
-    }
+    if (!saved) return;
+
+    var attempts = 0;
+    var timer = setInterval(function () {
+      attempts++;
+      var btn = document.querySelector('[data-act="stub"][data-arg="' + saved + '"]');
+      // Wait until the app has rendered the sidebar AND finished async startup
+      if (btn && attempts >= 6) {
+        clearInterval(timer);
+        btn.click();
+      }
+      if (attempts > 30) clearInterval(timer);
+    }, 100);
   });
 </script>
 </body>
