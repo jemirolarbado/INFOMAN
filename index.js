@@ -697,6 +697,10 @@
 
 function go(to) {
     S.screen = to;
+    try {
+      var publicScreens = ['landing', 'login', 'register', 'reset', 'oauth_loading'];
+      if (publicScreens.indexOf(to) === -1) window.sessionStorage.setItem('hope_erp_screen', to);
+    } catch (e) {}
     S.modal = null;
     if (to !== 'login') S.flash = null;
     if (to !== 'reset') {
@@ -1215,6 +1219,7 @@ async function doGoogleAuth() {
         S.me = null;
         S.modal = null;
         H.saveSession(null);
+       try { window.sessionStorage.removeItem('hope_erp_screen'); } catch (e) {}
         if (db) db.auth.signOut();
         go('landing');
         break;
@@ -1290,12 +1295,14 @@ async function doGoogleAuth() {
 } else if (window.location.hash && window.location.hash.includes('access_token')) {
   S.screen = 'oauth_loading';
 } else {
-    var savedUser = H.loadSession();
-    if (savedUser && !H.signInBlocker(savedUser)) {
-      S.me = savedUser;
-      S.screen = 'dashboard';
+      var savedUser = u.loadSession();
+      if (savedUser && u.hasActiveSession(savedUser)) {
+        S.me = savedUser;
+        var savedScr = null;
+        try { savedScr = window.sessionStorage.getItem('hope_erp_screen'); } catch (e) {}
+        S.screen = savedScr || 'dashboard';
+      }
     }
-  }
 
   // Initial render & Supabase sync
   render();
@@ -1311,15 +1318,18 @@ async function doGoogleAuth() {
         if (sessRes.data && sessRes.data.session && sessRes.data.session.user) {
           var email = sessRes.data.session.user.email.toLowerCase();
           var freshUser = S.users.find(function (u) { return u.email.toLowerCase() === email; });
-          if (freshUser && !H.signInBlocker(freshUser)) {
+          if (freshUser && u.hasActiveSession(freshUser)) {
             S.me = freshUser;
-            H.saveSession(freshUser);
-            if (S.screen === 'landing' || S.screen === 'login') {
-              S.screen = 'dashboard';
+            u.saveSession(freshUser);
+            var savedScr2 = null;
+            try { savedScr2 = window.sessionStorage.getItem('hope_erp_screen'); } catch (e) {}
+            if (S.screen === 'oauth_loading' || S.screen === 'dashboard') {
+              S.screen = savedScr2 || 'dashboard';
             }
-          } else if (freshUser && H.signInBlocker(freshUser)) {
+          } else if (freshUser && !u.hasActiveSession(freshUser)) {
             S.me = null;
             H.saveSession(null);
+            try { window.sessionStorage.removeItem('hope_erp_screen'); } catch (e) {}
             await db.auth.signOut();
             S.screen = 'login';
           }
@@ -1335,6 +1345,7 @@ async function doGoogleAuth() {
       } else {
         S.me = null;
         H.saveSession(null);
+        try { window.sessionStorage.removeItem('hope_erp_screen'); } catch (e) {}
         S.screen = 'login';
       }
     }
