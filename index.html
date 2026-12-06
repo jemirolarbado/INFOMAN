@@ -17,34 +17,42 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="index.js?v=28"></script>
   <script>
-  // 1. Save whichever sidebar module you click
-  document.addEventListener('click', function (e) {
-    if (!e.isTrusted) return; // ignore our own auto-click
-    var btn = e.target.closest('[data-act="stub"], [data-act="go"]');
-    if (!btn) return;
-    var act = btn.getAttribute('data-act');
-    var arg = btn.getAttribute('data-arg');
-    if (act === 'stub') sessionStorage.setItem('saved_tab', arg);
-    if (act === 'go') sessionStorage.removeItem('saved_tab');
-  }, true);
+  (function () {
+    var restoring = false;
 
-  // 2. Wait until the Dashboard and module script finish loading, then open the saved tab
-  window.addEventListener('load', function () {
-    var saved = sessionStorage.getItem('saved_tab');
-    if (!saved) return;
+    // 1. Whenever ANY sidebar button becomes active, save it automatically
+    setInterval(function () {
+      if (restoring) return;
+      var activeBtn = document.querySelector('button.nav[aria-current="page"], button.nav.active');
+      if (!activeBtn) return;
+      var act = activeBtn.getAttribute('data-act');
+      var arg = activeBtn.getAttribute('data-arg');
+      if (act === 'stub' && arg) sessionStorage.setItem('saved_tab', arg);
+      if (act === 'go') sessionStorage.removeItem('saved_tab');
+    }, 300);
 
-    var attempts = 0;
-    var timer = setInterval(function () {
-      attempts++;
-      var btn = document.querySelector('[data-act="stub"][data-arg="' + saved + '"]');
-      // Wait until the app has rendered the sidebar AND finished async startup
-      if (btn && attempts >= 6) {
-        clearInterval(timer);
-        btn.click();
-      }
-      if (attempts > 30) clearInterval(timer);
-    }, 100);
-  });
+    // 2. On page load, restore whichever tab was last active
+    window.addEventListener('load', function () {
+      var saved = sessionStorage.getItem('saved_tab');
+      if (!saved) return;
+      restoring = true;
+
+      var attempts = 0;
+      var timer = setInterval(function () {
+        attempts++;
+        var btn = document.querySelector('[data-act="stub"][data-arg="' + saved + '"]');
+        if (btn && attempts >= 6) {
+          clearInterval(timer);
+          btn.click();
+          setTimeout(function () { restoring = false; }, 500);
+        }
+        if (attempts > 30) {
+          clearInterval(timer);
+          restoring = false;
+        }
+      }, 100);
+    });
+  })();
 </script>
 </body>
 </html>
