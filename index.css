@@ -1286,35 +1286,11 @@ form[data-form="edit"] .modal-foot {
 }
 
 /* ==========================================================================
-   Zoom controls (lower-left, every screen)
-   Zoom is applied to everything mounted directly under <body> except the
-   control itself, so the app, toasts and sprint dialog hosts scale together.
+   Page zoom (Ctrl + wheel / Ctrl + +/-/0)
+   Zoom is applied to everything mounted directly under <body>, so the app,
+   toasts and sprint dialog hosts scale together.
    ========================================================================== */
-html[data-zoomed] body > div:not(#zoom-controls) { zoom: var(--app-zoom, 1); }
-
-#zoom-controls {
-  position: fixed; left: 16px; bottom: 16px; z-index: 120;
-  display: flex; align-items: center; gap: 4px; padding: 4px;
-  background: #fff; border: 1px solid var(--line); border-radius: 999px;
-  box-shadow: 0 6px 20px rgba(16, 32, 30, .18);
-  font-family: var(--font-body);
-}
-#zoom-controls .zc-btn {
-  width: 40px; height: 40px; border: 0; border-radius: 50%;
-  background: var(--teal-50); color: var(--teal-ink);
-  display: inline-flex; align-items: center; justify-content: center; flex: none;
-}
-#zoom-controls .zc-btn:hover:not(:disabled) { background: #CBE8E3; }
-#zoom-controls .zc-level {
-  min-width: 48px; text-align: center; font-size: 14px; font-weight: 700; color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-#zoom-controls .zc-reset {
-  height: 40px; padding: 0 14px; border: 0; border-radius: 999px;
-  background: transparent; color: var(--teal); font-size: 14px; font-weight: 600;
-}
-#zoom-controls .zc-reset:hover:not(:disabled) { background: var(--teal-50); }
-#zoom-controls button:disabled { opacity: .4; cursor: not-allowed; }
+html[data-zoomed] body > div { zoom: var(--app-zoom, 1); }
 
 /* --------------------------------------------------------------------------
    Zoom: viewport units are scaled by CSS zoom, so divide them by the zoom
@@ -1406,26 +1382,4 @@ html[data-zoomed] .users-toolbar + .table-wrap .table { min-width: 0; }
 @media (max-width: 840px) { .shell { flex-wrap: nowrap; } }
 html.zw-stack .shell { flex-wrap: nowrap; }
 
-/* --------------------------------------------------------------------------
-   Zoom: keep content clear of the fixed control in the lower-left corner.
-   The clearance is divided by the zoom factor so it stays the same on screen.
-   -------------------------------------------------------------------------- */
-@media (min-width: 841px) {
-  html:not(.zw-stack) .side { padding-bottom: calc(76px / var(--app-zoom, 1)); }
-  html:not(.zw-stack) .auth-left { padding-bottom: calc(84px / var(--app-zoom, 1)); }
-}
-@media (max-width: 840px) {
-  .main, .auth-right, .page-foot { padding-bottom: calc(84px / var(--app-zoom, 1)); }
-}
-html.zw-stack .main, html.zw-stack .auth-right, html.zw-stack .page-foot { padding-bottom: calc(84px / var(--app-zoom, 1)); }
-
-/* toasts sit centred at the bottom: lift them above the control on narrow screens,
-   and hide the control behind open dialogs on phones where it would cover buttons */
-@media (max-width: 720px) {
-  .toast { bottom: calc(76px / var(--app-zoom, 1)); }
-  body:has(.overlay) #zoom-controls { display: none; }
-}
-html.zw-720 .toast { bottom: calc(76px / var(--app-zoom, 1)); }
-html.zw-720 body:has(.overlay) #zoom-controls { display: none; }
-
-@media print { #zoom-controls { display: none !important; } }
+@media print { html[data-zoomed] body > div { zoom: 1; } }
