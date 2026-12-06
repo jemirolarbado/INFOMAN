@@ -1267,3 +1267,165 @@ form[data-form="edit"] .modal-foot {
   color: var(--mute);
   min-width: 64px;
 }
+
+/* ==========================================================================
+   Delete account (Superadmin only)
+   ========================================================================== */
+.btn-danger-solid { background: var(--bad); border-color: var(--bad); color: #fff; }
+.btn-danger-solid:hover { background: #8F1D14; border-color: #8F1D14; }
+.btn-danger-solid:disabled { opacity: .65; cursor: not-allowed; }
+
+.delete-confirm { display: flex; flex-direction: column; gap: 16px; }
+.delete-confirm .delete-text { font-size: 15px; line-height: 1.55; color: #33433F; overflow-wrap: anywhere; }
+.delete-confirm .modal-foot {
+  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px;
+  padding-top: 20px; margin-top: 4px; border-top: 1px solid var(--line);
+}
+@media (max-width: 720px) {
+  .delete-confirm .modal-foot .btn { flex: 1; }
+}
+
+/* ==========================================================================
+   Zoom controls (lower-left, every screen)
+   Zoom is applied to everything mounted directly under <body> except the
+   control itself, so the app, toasts and sprint dialog hosts scale together.
+   ========================================================================== */
+html[data-zoomed] body > div:not(#zoom-controls) { zoom: var(--app-zoom, 1); }
+
+#zoom-controls {
+  position: fixed; left: 16px; bottom: 16px; z-index: 120;
+  display: flex; align-items: center; gap: 4px; padding: 4px;
+  background: #fff; border: 1px solid var(--line); border-radius: 999px;
+  box-shadow: 0 6px 20px rgba(16, 32, 30, .18);
+  font-family: var(--font-body);
+}
+#zoom-controls .zc-btn {
+  width: 40px; height: 40px; border: 0; border-radius: 50%;
+  background: var(--teal-50); color: var(--teal-ink);
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+}
+#zoom-controls .zc-btn:hover:not(:disabled) { background: #CBE8E3; }
+#zoom-controls .zc-level {
+  min-width: 48px; text-align: center; font-size: 14px; font-weight: 700; color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+#zoom-controls .zc-reset {
+  height: 40px; padding: 0 14px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--teal); font-size: 14px; font-weight: 600;
+}
+#zoom-controls .zc-reset:hover:not(:disabled) { background: var(--teal-50); }
+#zoom-controls button:disabled { opacity: .4; cursor: not-allowed; }
+
+/* --------------------------------------------------------------------------
+   Zoom: viewport units are scaled by CSS zoom, so divide them by the zoom
+   factor. This keeps full-height layouts and modals exactly viewport-sized.
+   -------------------------------------------------------------------------- */
+html[data-zoomed] .auth,
+html[data-zoomed] .shell { min-height: calc(100vh / var(--app-zoom, 1)); }
+html[data-zoomed] .modal-card,
+html[data-zoomed] .modal-box { max-height: calc(85vh / var(--app-zoom, 1)); }
+html[data-zoomed] .modal.modal-lg { max-height: calc(88vh / var(--app-zoom, 1)); }
+@media (max-width: 720px) {
+  html[data-zoomed] .modal,
+  html[data-zoomed] .modal.mid,
+  html[data-zoomed] .modal.confirm { max-height: calc(90vh / var(--app-zoom, 1)); }
+}
+
+/* --------------------------------------------------------------------------
+   Zoom: responsive layout at the zoomed (effective) width.
+   Media queries only see the real window width, so while zoomed the script adds
+   html.zw-900 / zw-stack / zw-720 when the effective width (window width / zoom)
+   falls under 900 / 920 / 720px. The rules below mirror the stylesheet's own
+   max-width: 900 / 840 / 720 blocks (zw-stack is the 840px "sidebar on top"
+   layout, switched on at 920px while zoomed so the accounts table keeps enough
+   room), so a zoomed page re-flows the way a window of that effective width
+   would. Nothing here applies at 100%.
+   -------------------------------------------------------------------------- */
+/* max-width: 900px */
+html.zw-900 .rep-layout { grid-template-columns: 1fr; }
+html.zw-900 .sheet-meta { text-align: left; }
+/* max-width: 840px */
+html.zw-stack .shell { flex-direction: column; }
+html.zw-stack .side { max-width: none; flex: none; flex-direction: row; align-items: center; overflow-x: auto; padding: 10px 12px; gap: 6px; border-right: 0; border-bottom: 1px solid var(--line); }
+html.zw-stack .side .side-label { display: none; }
+html.zw-stack .side .nav { width: auto; flex: none; }
+html.zw-stack .side-brand { padding: 0 8px 0 0; flex: none; }
+html.zw-stack .side-user { margin: 0 0 0 auto; border: 0; padding: 0 4px; flex: none; }
+html.zw-stack .side-user .who { display: none; }
+/* max-width: 720px */
+html.zw-720 .hero { padding-top: 40px; }
+html.zw-720 .hero h1 { font-size: 36px; }
+html.zw-720 .topbar .in,
+html.zw-720 .hero,
+html.zw-720 .cards4 { padding-left: 16px; padding-right: 16px; }
+html.zw-720 .auth-left { padding: 32px 24px; }
+html.zw-720 .auth-right { padding: 24px 16px; }
+html.zw-720 .auth-card { padding: 28px 22px; }
+html.zw-720 .side { max-width: none; }
+html.zw-720 .main { padding: 20px 16px; }
+html.zw-720 .m-head,
+html.zw-720 .m-body,
+html.zw-720 .m-foot,
+html.zw-720 .role-banner { padding-left: 18px; padding-right: 18px; }
+/* max-width: 720px */
+html.zw-720 .header h1 { font-size: 24px; }
+html.zw-720 .s2-card { padding: 20px 16px; border-radius: 20px; }
+html.zw-720 .search { max-width: none; }
+html.zw-720 .s2-tools .btn { flex: 1 1 100%; }
+html.zw-720 .overlay { padding: 0; }
+html.zw-720 .modal,
+html.zw-720 .modal.mid,
+html.zw-720 .modal.confirm { max-width: none; width: 100%; margin: auto 0 0; border-radius: 24px 24px 0 0; max-height: 90vh; overflow-y: auto; }
+html.zw-720 .m-foot .btns { width: 100%; }
+html.zw-720 .m-foot .btns .btn { flex: 1; }
+/* max-width: 720px */
+html.zw-720 .hr-tab { padding: 0 12px; }
+html.zw-720 .hr-id { flex-direction: column; align-items: flex-start; }
+/* max-width: 720px */
+html.zw-720 .modal:not(.modal-lg) > .modal-head,
+html.zw-720 .modal:not(.modal-lg) > .modal-body { padding-left: 18px; padding-right: 18px; }
+html.zw-720 form[data-form="edit"] .modal-foot .btn { flex: 1; }
+html.zw-720 .delete-confirm .modal-foot .btn { flex: 1; }
+html[data-zoomed].zw-720 .modal,
+html[data-zoomed].zw-720 .modal.mid,
+html[data-zoomed].zw-720 .modal.confirm { max-height: calc(90vh / var(--app-zoom, 1)); }
+
+/* --------------------------------------------------------------------------
+   Zoom: the accounts table normally keeps min-width: 800px and scrolls sideways
+   when narrower, which would push Actions (Edit / Rights / Delete) out of sight.
+   While zoomed, let it shrink so the action buttons wrap instead of disappearing.
+   -------------------------------------------------------------------------- */
+html[data-zoomed] .users-toolbar + .table-wrap .table { min-width: 0; }
+
+/* --------------------------------------------------------------------------
+   Stacked layout (sidebar on top): the shell must not wrap. As a wrapping flex
+   column it sizes itself to its widest content (e.g. the accounts table), which
+   made the page scroll sideways on narrow windows. Without wrapping, the table
+   scrolls inside its own wrapper instead.
+   -------------------------------------------------------------------------- */
+@media (max-width: 840px) { .shell { flex-wrap: nowrap; } }
+html.zw-stack .shell { flex-wrap: nowrap; }
+
+/* --------------------------------------------------------------------------
+   Zoom: keep content clear of the fixed control in the lower-left corner.
+   The clearance is divided by the zoom factor so it stays the same on screen.
+   -------------------------------------------------------------------------- */
+@media (min-width: 841px) {
+  html:not(.zw-stack) .side { padding-bottom: calc(76px / var(--app-zoom, 1)); }
+  html:not(.zw-stack) .auth-left { padding-bottom: calc(84px / var(--app-zoom, 1)); }
+}
+@media (max-width: 840px) {
+  .main, .auth-right, .page-foot { padding-bottom: calc(84px / var(--app-zoom, 1)); }
+}
+html.zw-stack .main, html.zw-stack .auth-right, html.zw-stack .page-foot { padding-bottom: calc(84px / var(--app-zoom, 1)); }
+
+/* toasts sit centred at the bottom: lift them above the control on narrow screens,
+   and hide the control behind open dialogs on phones where it would cover buttons */
+@media (max-width: 720px) {
+  .toast { bottom: calc(76px / var(--app-zoom, 1)); }
+  body:has(.overlay) #zoom-controls { display: none; }
+}
+html.zw-720 .toast { bottom: calc(76px / var(--app-zoom, 1)); }
+html.zw-720 body:has(.overlay) #zoom-controls { display: none; }
+
+@media print { #zoom-controls { display: none !important; } }
