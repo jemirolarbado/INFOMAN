@@ -100,10 +100,6 @@
     try { window.localStorage.setItem(H.STORAGE_KEY, JSON.stringify(users)); } catch (e) {}
   };
 
-  H.clearUsers = function () {
-    try { window.localStorage.removeItem(H.STORAGE_KEY); } catch (e) {}
-  };
-
   H.saveSession = function (user) {
     try {
       if (user) window.localStorage.setItem(H.SESSION_KEY, JSON.stringify(user));
@@ -148,6 +144,14 @@
 
   H.canChangeRole = function (actor, target) {
     return !!actor && actor.role === 'Superadmin' && actor.id !== target.id && target.role !== 'Superadmin';
+  };
+
+  /* Superadmin only. Never yourself, never another Superadmin. (The database re-checks all of this.) */
+  H.canDelete = function (actor, target) {
+    if (!actor || !target || actor.role !== 'Superadmin') return false;
+    if (actor.id === target.id) return false;
+    if (String(actor.email || '').toLowerCase() === String(target.email || '').toLowerCase()) return false;
+    return target.role === 'User' || target.role === 'Admin';
   };
 
   H.canRights = function (actor, target) {
@@ -334,7 +338,6 @@
     '<button type="submit" class="btn btn-primary btn-block">Sign in</button>' +
      '<div class="divider">or</div>' + googleBtn() +
      '<div class="center-txt">New here? <button type="button" class="link" data-act="go" data-arg="register">Create an account</button></div>' +
-     '<div class="center-txt"><button type="button" class="link" data-act="resetdemo">Reset demo data</button></div>' +
    '</form>';
    return authShell(left, card);
  }
@@ -474,6 +477,9 @@
         if (H.canRights(S.me, u)) {
           actions += '<button type="button" class="btn btn-xs btn-ghost" data-act="rights" data-arg="' + u.id + '">Rights</button>';
         }
+        if (H.canDelete(S.me, u)) {
+          actions += '<button type="button" class="btn btn-xs btn-danger" data-act="delete" data-arg="' + u.id + '" aria-label="Delete account of ' + esc(H.fullName(u)) + '">Delete account</button>';
+        }
       } else {
         actions += '<span class="muted">-</span>';
       }
@@ -533,6 +539,17 @@
           '<div class="modal-foot"><button type="button" class="btn btn-outline" data-act="close">Cancel</button><button type="submit" class="btn btn-primary">Save changes</button></div>' +
         '</form>';
       return modalShell('Edit Account - ' + H.fullName(target), '', body);
+    }
+
+    if (type === 'delete') {
+      var delBody = '<div class="delete-confirm">' +
+        '<div class="msg msg-err" role="alert">This action is permanent and cannot be undone.</div>' +
+        '<p class="delete-text">Are you sure you want to delete the account of <b>' + esc(H.fullName(target)) + '</b> (<b>' + esc(target.email) + '</b>)? Their sign-in will be removed and they will lose access to Hope, Inc. ERP.</p>' +
+        '<div class="msg msg-err" id="form-error" role="alert" hidden></div>' +
+        '<div class="modal-foot"><button type="button" class="btn btn-outline" data-act="close" data-delete-cancel>Cancel</button>' +
+        '<button type="button" class="btn btn-danger-solid" data-act="confirmdelete" data-arg="' + target.id + '">Delete account</button></div>' +
+      '</div>';
+      return modalShell('Delete account', '', delBody);
     }
 
     if (type === 'rights') {
@@ -622,8 +639,9 @@
 
   function persist() { H.saveUsersLocal(S.users); }
 
-  function toast(msg) {
+  function toast(msg, kind) {
     toastEl.textContent = msg;
+    toastEl.classList.toggle('err', kind === 'err');
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 3200);
@@ -656,6 +674,7 @@
       var t = H.byId(S.users, S.modal.id);
       var ok = S.modal.type === 'myrights' ? !!S.me
         : S.modal.type === 'edit' ? (t && H.canManage(S.me, t))
+        : S.modal.type === 'delete' ? (t && H.canDelete(S.me, t))
         : (t && H.canRights(S.me, t));
       if (!ok) S.modal = null;
     }
@@ -1113,6 +1132,74 @@ async function doGoogleAuth() {
     toast('Rights saved for ' + H.fullName(t) + ' (' + t.rights.length + ' of ' + H.TOTAL_RIGHTS + ').');
   }
 
+  /* ---- Delete account (Superadmin only) ----
+     The buttons are hidden for everyone else, but that is only cosmetic. The real check is the
+     delete_app_user() database function, which reads the caller's verified Supabase login,
+     requires an active Superadmin, and refuses self / Superadmin targets. See the SQL setup. */
+  var deleting = false;
+
+  function deleteErrorMessage(err) {
+    var code = err && err.code, msg = (err && err.message) || '';
+    if (code === 'PGRST202' || code === '42883' || /could not find the function/i.test(msg)) {
+      return 'Account deletion is not set up in the database yet. Run the delete_app_user SQL setup in Supabase first.';
+    }
+    if (code === '28000' || /not authenticated/i.test(msg)) {
+      return 'Your login could not be verified. Sign out, then sign in again with your Superadmin account.';
+    }
+    if (code === '42501' || /permission denied/i.test(msg)) {
+      return 'Only an active Superadmin signed in through Supabase can delete accounts.';
+    }
+    if (code === '23503') return 'This account is still linked to other records and cannot be deleted.';
+    return msg || 'The account could not be deleted. Please try again.';
+  }
+
+  async function deleteAccount(id, btn) {
+    if (deleting) return;
+    var t = H.byId(S.users, id);
+    /* client-side guard (UX only; the database enforces the real rule) */
+    if (!S.me || !t || !H.canDelete(S.me, t)) { S.modal = null; render(); return deny(); }
+    if (!db) {
+      formError('Unable to connect to Supabase. Please try again.');
+      return toast('Unable to connect to Supabase.', 'err');
+    }
+
+    var gone = { id: t.id, name: H.fullName(t), email: t.email };
+    deleting = true;
+    if (btn) { btn.disabled = true; btn.textContent = 'Deleting...'; }
+
+    var failure = null;
+    try {
+      var res = await db.rpc('delete_app_user', { target_id: gone.id });
+      if (res.error) failure = res.error;
+    } catch (e) {
+      failure = e || { message: 'Network error. Please try again.' };
+    }
+    deleting = false;
+
+    if (failure) {
+      console.error('Delete account failed:', failure);
+      var text = deleteErrorMessage(failure);
+      if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = 'Delete account'; }
+      formError(text);
+      toast(text, 'err');
+      return;
+    }
+
+    /* success: update the list and counts, then re-sync from the database */
+    S.users = S.users.filter(function (u) { return u.id !== gone.id; });
+    persist();
+    addLog(H.fullName(S.me) + ' deleted the account of ' + gone.name);
+    S.modal = null;
+    render();
+    toast('Deleted the account of ' + gone.name + ' (' + gone.email + ').');
+
+    H.fetchUsersFromSupabase().then(function (list) {
+      S.users = list.filter(function (u) { return u.id !== gone.id; });
+      persist();
+      if (!S.modal && S.screen === 'users') render();
+    });
+  }
+
   document.addEventListener('click', function (e) {
     var el = e.target.closest('[data-act]');
     if (!el) return;
@@ -1138,6 +1225,14 @@ async function doGoogleAuth() {
       case 'unblock': quickStatus(id, 'Active'); break;
       case 'edit': openModal({ type: 'edit', id: id }); break;
       case 'rights': openModal({ type: 'rights', id: id }); break;
+      case 'delete':
+        var delTarget = H.byId(S.users, id);
+        if (!S.me || !delTarget || !H.canDelete(S.me, delTarget)) { deny(); break; }
+        openModal({ type: 'delete', id: id });
+        var delCancel = appEl.querySelector('[data-delete-cancel]');
+        if (delCancel) delCancel.focus();
+        break;
+      case 'confirmdelete': deleteAccount(id, el); break;
       case 'myrights': openModal({ type: 'myrights', id: S.me.id }); break;
       case 'close': closeModal(); break;
       case 'overlay': if (e.target === el) closeModal(); break;
@@ -1149,14 +1244,6 @@ async function doGoogleAuth() {
         var show = pw.type === 'password';
         pw.type = show ? 'text' : 'password';
         el.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
-        break;
-      case 'resetdemo':
-        H.clearUsers();
-        H.saveSession(null);
-        S.users = H.seedUsers();
-        S.log = [];
-        S.flash = { kind: 'ok', text: 'Demo data was reset.' };
-        render();
         break;
     }
   });
@@ -3895,3 +3982,112 @@ function roleHeaderBadge() {
 })(window);
   })(window);
 
+
+/* ==========================================================================
+   ZOOM CONTROLS
+   Lower-left Zoom out / Zoom in / Reset control, available on every screen.
+   - Scales everything mounted directly under <body> (the app, toasts and the
+     dialog hosts the sprint modules create), so sidebar, cards, tables,
+     forms and modals all zoom together. The control itself never scales.
+   - Re-flows the layout for the zoomed width (see "Zoom controls" in the CSS).
+   - Remembers the chosen level in localStorage.
+   ========================================================================== */
+(function (window, document) {
+  'use strict';
+
+  var KEY = 'hope_erp_zoom_v1';
+  var MIN = 0.6, MAX = 1.5, STEP = 0.1, DEFAULT = 1;
+  /* layout classes -> effective width (window width / zoom) at or below which they apply.
+     They mirror the stylesheet's 900px, 840px ("stack": sidebar becomes a top bar) and 720px
+     breakpoints; "stack" switches on at 920px while zoomed so wide tables keep enough room. */
+  var LAYOUTS = { 'zw-900': 900, 'zw-stack': 920, 'zw-720': 720 };
+
+  /* The CSS "zoom" property is supported by current Chrome, Edge, Safari and Firefox.
+     On anything older, leave the page exactly as it is rather than show dead buttons. */
+  if (!(window.CSS && CSS.supports && CSS.supports('zoom', '1'))) return;
+
+  var root = document.documentElement;
+  var level = DEFAULT, box = null, out = null, inn = null, rst = null, lab = null;
+
+  function clamp(v) {
+    v = Math.round(v * 100) / 100;
+    return Math.min(MAX, Math.max(MIN, isNaN(v) ? DEFAULT : v));
+  }
+
+  function readSaved() {
+    try {
+      var raw = window.localStorage.getItem(KEY);
+      return raw === null ? DEFAULT : clamp(parseFloat(raw));
+    } catch (e) { return DEFAULT; }
+  }
+
+  function save() {
+    try {
+      if (level === DEFAULT) window.localStorage.removeItem(KEY);
+      else window.localStorage.setItem(KEY, String(level));
+    } catch (e) {}
+  }
+
+  /* Media queries only see the real window width. While zoomed, tell the stylesheet which
+     layouts the zoomed (effective) width calls for. */
+  function syncLayout() {
+    var effective = window.innerWidth / level;
+    Object.keys(LAYOUTS).forEach(function (cls) {
+      root.classList.toggle(cls, level !== DEFAULT && effective <= LAYOUTS[cls]);
+    });
+  }
+
+  function paint() {
+    if (!box) return;
+    lab.textContent = Math.round(level * 100) + '%';
+    out.disabled = level <= MIN + 0.001;
+    inn.disabled = level >= MAX - 0.001;
+    rst.disabled = level === DEFAULT;
+  }
+
+  function apply(v) {
+    level = clamp(v);
+    root.style.setProperty('--app-zoom', String(level));
+    if (level === DEFAULT) root.removeAttribute('data-zoomed');
+    else root.setAttribute('data-zoomed', '');
+    syncLayout();
+    paint();
+    save();
+  }
+
+  function icon(path) {
+    return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>';
+  }
+
+  function build() {
+    if (document.getElementById('zoom-controls')) return;
+    box = document.createElement('div');
+    box.id = 'zoom-controls';
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', 'Page zoom');
+    box.innerHTML =
+      '<button type="button" class="zc-btn" data-zoom="out" aria-label="Zoom out" title="Zoom out">' + icon('<path d="M5 12h14"/>') + '</button>' +
+      '<span class="zc-level" role="status" aria-live="polite" aria-label="Current zoom">100%</span>' +
+      '<button type="button" class="zc-btn" data-zoom="in" aria-label="Zoom in" title="Zoom in">' + icon('<path d="M12 5v14M5 12h14"/>') + '</button>' +
+      '<button type="button" class="zc-reset" data-zoom="reset" aria-label="Reset zoom to 100%" title="Reset zoom to 100%">Reset</button>';
+    document.body.appendChild(box);
+
+    out = box.querySelector('[data-zoom="out"]');
+    inn = box.querySelector('[data-zoom="in"]');
+    rst = box.querySelector('[data-zoom="reset"]');
+    lab = box.querySelector('.zc-level');
+
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-zoom]');
+      if (!b || b.disabled) return;
+      var a = b.getAttribute('data-zoom');
+      if (a === 'in') apply(level + STEP);
+      else if (a === 'out') apply(level - STEP);
+      else apply(DEFAULT);
+    });
+  }
+
+  build();
+  apply(readSaved());
+  window.addEventListener('resize', syncLayout);
+})(window, document);
