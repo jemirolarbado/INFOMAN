@@ -1296,7 +1296,7 @@ async function doGoogleAuth() {
   S.screen = 'oauth_loading';
 } else {
       var savedUser = H.loadSession();
-      if (savedUser && H.hasActiveSession(savedUser)) {
+      if (savedUser && !H.signInBlocker(savedUser)) {
         S.me = savedUser;
         var savedScr = null;
         try { savedScr = window.sessionStorage.getItem('hope_erp_screen'); } catch (e) {}
@@ -1318,7 +1318,7 @@ async function doGoogleAuth() {
         if (sessRes.data && sessRes.data.session && sessRes.data.session.user) {
           var email = sessRes.data.session.user.email.toLowerCase();
           var freshUser = S.users.find(function (u) { return u.email.toLowerCase() === email; });
-          if (freshUser && H.hasActiveSession(freshUser)) {
+          if (freshUser && !H.signInBlocker(freshUser)) {
             S.me = freshUser;
             H.saveSession(freshUser);
             var savedScr2 = null;
@@ -1326,7 +1326,7 @@ async function doGoogleAuth() {
             if (S.screen === 'oauth_loading' || S.screen === 'dashboard') {
               S.screen = savedScr2 || 'dashboard';
             }
-          } else if (freshUser && !H.hasActiveSession(freshUser)) {
+          } else if (freshUser && H.signInBlocker(freshUser)) {
             S.me = null;
             H.saveSession(null);
             try { window.sessionStorage.removeItem('hope_erp_screen'); } catch (e) {}
