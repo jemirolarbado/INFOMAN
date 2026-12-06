@@ -3984,30 +3984,30 @@ function roleHeaderBadge() {
 
 
 /* ==========================================================================
-   ZOOM CONTROLS
-   Lower-left Zoom out / Zoom in / Reset control, available on every screen.
-   - Scales everything mounted directly under <body> (the app, toasts and the
-     dialog hosts the sprint modules create), so sidebar, cards, tables,
-     forms and modals all zoom together. The control itself never scales.
-   - Re-flows the layout for the zoomed width (see "Zoom controls" in the CSS).
-   - Remembers the chosen level in localStorage.
+   PAGE ZOOM (Ctrl + mouse wheel, Ctrl + "+" / "-" / "0", trackpad pinch)
+   - Takes over the browser's page zoom so it stays within a readable range
+     (80% - 150%) and the layout re-flows instead of shrinking into tiny text.
+   - Scales everything under <body> (the app, toasts and the dialog hosts the
+     sprint modules create), so sidebar, cards, tables, forms and modals zoom together.
+   - Remembers the chosen level in localStorage. Ctrl + 0 returns to 100%.
+   Note: zooming from the browser's own menu cannot be limited by a web page.
    ========================================================================== */
 (function (window, document) {
   'use strict';
 
   var KEY = 'hope_erp_zoom_v1';
-  var MIN = 0.6, MAX = 1.5, STEP = 0.1, DEFAULT = 1;
+  var MIN = 0.8, MAX = 1.5, STEP = 0.1, DEFAULT = 1;
   /* layout classes -> effective width (window width / zoom) at or below which they apply.
      They mirror the stylesheet's 900px, 840px ("stack": sidebar becomes a top bar) and 720px
      breakpoints; "stack" switches on at 920px while zoomed so wide tables keep enough room. */
   var LAYOUTS = { 'zw-900': 900, 'zw-stack': 920, 'zw-720': 720 };
 
   /* The CSS "zoom" property is supported by current Chrome, Edge, Safari and Firefox.
-     On anything older, leave the page exactly as it is rather than show dead buttons. */
+     On anything older, leave the browser's own zoom alone. */
   if (!(window.CSS && CSS.supports && CSS.supports('zoom', '1'))) return;
 
   var root = document.documentElement;
-  var level = DEFAULT, box = null, out = null, inn = null, rst = null, lab = null;
+  var level = DEFAULT, lastWheel = 0;
 
   function clamp(v) {
     v = Math.round(v * 100) / 100;
@@ -4037,57 +4037,42 @@ function roleHeaderBadge() {
     });
   }
 
-  function paint() {
-    if (!box) return;
-    lab.textContent = Math.round(level * 100) + '%';
-    out.disabled = level <= MIN + 0.001;
-    inn.disabled = level >= MAX - 0.001;
-    rst.disabled = level === DEFAULT;
-  }
-
+  /* Zoom around the top of the viewport and keep the same spot of the page in view. */
   function apply(v) {
-    level = clamp(v);
+    var next = clamp(v);
+    if (next === level) return;
+    var anchor = (window.pageYOffset || 0) / level;
+    level = next;
     root.style.setProperty('--app-zoom', String(level));
     if (level === DEFAULT) root.removeAttribute('data-zoomed');
     else root.setAttribute('data-zoomed', '');
     syncLayout();
-    paint();
+    window.scrollTo(window.pageXOffset || 0, anchor * level);
     save();
   }
 
-  function icon(path) {
-    return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>';
-  }
+  /* Ctrl + wheel (also what a trackpad pinch sends). One step per gesture tick. */
+  document.addEventListener('wheel', function (e) {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    var now = Date.now();
+    if (now - lastWheel < 90 || !e.deltaY) return;
+    lastWheel = now;
+    apply(level + (e.deltaY < 0 ? STEP : -STEP));
+  }, { passive: false });
 
-  function build() {
-    if (document.getElementById('zoom-controls')) return;
-    box = document.createElement('div');
-    box.id = 'zoom-controls';
-    box.setAttribute('role', 'group');
-    box.setAttribute('aria-label', 'Page zoom');
-    box.innerHTML =
-      '<button type="button" class="zc-btn" data-zoom="out" aria-label="Zoom out" title="Zoom out">' + icon('<path d="M5 12h14"/>') + '</button>' +
-      '<span class="zc-level" role="status" aria-live="polite" aria-label="Current zoom">100%</span>' +
-      '<button type="button" class="zc-btn" data-zoom="in" aria-label="Zoom in" title="Zoom in">' + icon('<path d="M12 5v14M5 12h14"/>') + '</button>' +
-      '<button type="button" class="zc-reset" data-zoom="reset" aria-label="Reset zoom to 100%" title="Reset zoom to 100%">Reset</button>';
-    document.body.appendChild(box);
+  /* Ctrl + "+", Ctrl + "-", Ctrl + "0" */
+  document.addEventListener('keydown', function (e) {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    var k = e.key;
+    if (k === '+' || k === '=' || k === 'Add') { e.preventDefault(); apply(level + STEP); }
+    else if (k === '-' || k === '_' || k === 'Subtract') { e.preventDefault(); apply(level - STEP); }
+    else if (k === '0') { e.preventDefault(); apply(DEFAULT); }
+  });
 
-    out = box.querySelector('[data-zoom="out"]');
-    inn = box.querySelector('[data-zoom="in"]');
-    rst = box.querySelector('[data-zoom="reset"]');
-    lab = box.querySelector('.zc-level');
-
-    box.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-zoom]');
-      if (!b || b.disabled) return;
-      var a = b.getAttribute('data-zoom');
-      if (a === 'in') apply(level + STEP);
-      else if (a === 'out') apply(level - STEP);
-      else apply(DEFAULT);
-    });
-  }
-
-  build();
-  apply(readSaved());
   window.addEventListener('resize', syncLayout);
+
+  /* restore the saved level on load */
+  var saved = readSaved();
+  if (saved !== DEFAULT) { level = DEFAULT; apply(saved); }
 })(window, document);
