@@ -494,7 +494,7 @@ INSERT INTO salesDetail VALUES('TR000001','PC0002', 10);
 -- (Paste any remaining salesDetail INSERT rows from your original HopeDB_audit.sql here)
 
 -- ============================================================================
--- 
+-- PASSWORD RESET / SET-PASSWORD TOKENS
 -- ============================================================================
 CREATE TABLE app_role (
     role_id     SERIAL PRIMARY KEY,
