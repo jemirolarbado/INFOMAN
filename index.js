@@ -667,17 +667,14 @@
 
   function deny() { toast('You do not have permission for that action.'); }
 
-  function render() {
+ function render() {
     var V = H.views, html;
-    if ((S.screen === 'dashboard' || S.screen === 'users') && !S.me) S.screen = 'login';
-    if (S.modal) {
-      var t = H.byId(S.users, S.modal.id);
-      var ok = S.modal.type === 'myrights' ? !!S.me
-        : S.modal.type === 'edit' ? (t && H.canManage(S.me, t))
-        : S.modal.type === 'delete' ? (t && H.canDelete(S.me, t))
-        : (t && H.canRights(S.me, t));
-      if (!ok) S.modal = null;
+    var authedScreens = ['dashboard', 'users', 'audit', 'customers', 'products', 'hr', 'sales', 'reports'];
+    if (authedScreens.indexOf(S.screen) !== -1 && !S.me) S.screen = 'login';
+    if (S.me && authedScreens.indexOf(S.screen) !== -1) {
+      try { window.sessionStorage.setItem('hope_erp_screen', S.screen); } catch (e) {}
     }
+    if (S.modal) {
 
    switch (S.screen) {
     case 'register': html = V.register(S); break;
