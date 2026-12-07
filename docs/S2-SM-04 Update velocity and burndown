@@ -1,0 +1,30 @@
+# Sprint 2 — Velocity & Burndown Update (S2-SM-04)
+**Project:** INFOMAN  
+**Role:** Scrum Master  
+**Sprint:** Sprint 2  
+**Status:** Completed  
+
+---
+
+## 1. Sprint 2 Velocity Summary
+- **Planned Sprint 2 Scope:** Core UI/UX deliverables (`S2-UIX-01` to `S2-UIX-05`), Scrum Master tracking (`S2-SM-01` to `S2-SM-05`), and initial front-end/database integration tasks.
+- **Completed by End of Sprint 2:** All UI/UX mockups & usability reviews merged (`#65`–`#68`), Scrum Master governance logs merged (`#32`, `#100`, mid-sprint check, and velocity/burndown update), and supporting front-end commits completed on `main`.
+- **Sprint 2 Velocity Outcome:** ~95–100% of planned Sprint 2 tasks completed and merged on schedule, establishing a steady baseline for Sprint 3 execution.
+
+---
+
+## 2. Sprint 2 Burndown Progression
+
+| Checkpoint | Remaining Effort (%) | Key Milestone / Status |
+| :--- | :--- | :--- |
+| **Sprint Start (Day 1)** | 100% | Sprint 2 planning notes and board initialized (`S2-SM-01`, `#32`) |
+| **Early Sprint** | 75% | Followed up Sprint 1 retro action items (`S2-SM-02`, `#100`) and completed initial wireframes (`#65`) |
+| **Mid-Sprint Check** | 45% | Hi-fi mockups (`#66`), error/delete states (`#67`), and mid-sprint impediment log (`S2-SM-03`) completed |
+| **Late Sprint** | 15% | Usability review (`#68`) merged and final HTML/CSS/JS adjustments verified |
+| **Sprint Close** | 0% | Velocity & burndown finalized (`S2-SM-04`) and ready for Sprint 2 Review & Retro (`S2-SM-05`) |
+
+---
+
+## 3. Observations & Adjustments for Sprint 3
+1. **Batching PR Reviews:** Grouping UI/UX and documentation PRs kept the burndown curve steady without late-sprint bottlenecks.
+2. **Task Sheet Synchronization:** Linking PR URLs immediately upon merge prevents end-of-sprint backlog in the `Task Plan` sheet.
