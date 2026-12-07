@@ -1,8 +1,9 @@
--- HOPE, INC. (SUPABASE / POSTGRESQL)
+-- HOPE, INC. — COMPLETE MERGED DATABASE & SEED SCRIPT (SUPABASE / POSTGRESQL)
 -- Conceptualized by JEREMIAS C. ESPERANZA - NEU CCS - Information Management
+-- 
 
 -- ============================================================================
--- 000  CLEAN RESET (Safe to re-run in Supabase SQL Editor)
+-- 
 -- ============================================================================
 DROP VIEW IF EXISTS vw_sales_detail_priced CASCADE;
 DROP VIEW IF EXISTS vw_product_current_price CASCADE;
@@ -29,8 +30,21 @@ DROP TABLE IF EXISTS job CASCADE;
 DROP TABLE IF EXISTS department CASCADE;
 DROP TABLE IF EXISTS employee CASCADE;
 
+DROP FUNCTION IF EXISTS fn_audit_log_immutable() CASCADE;
+DROP FUNCTION IF EXISTS audit_user() CASCADE;
+DROP FUNCTION IF EXISTS fn_set_audit_user(INT) CASCADE;
+DROP FUNCTION IF EXISTS fn_validate_jobhistory() CASCADE;
+DROP FUNCTION IF EXISTS fn_product_prices_as_of(DATE) CASCADE;
+DROP FUNCTION IF EXISTS fn_price_as_of(VARCHAR, DATE) CASCADE;
+DROP FUNCTION IF EXISTS fn_stamp_soft_delete() CASCADE;
+DROP FUNCTION IF EXISTS fn_consume_password_token(TEXT, TEXT) CASCADE;
+DROP FUNCTION IF EXISTS fn_issue_password_token(VARCHAR, VARCHAR, INTERVAL) CASCADE;
+DROP FUNCTION IF EXISTS fn_user_has_right(INT, VARCHAR) CASCADE;
+DROP FUNCTION IF EXISTS fn_permission_soft_delete() CASCADE;
+DROP FUNCTION IF EXISTS fn_app_user_touch() CASCADE;
+
 -- ============================================================================
--- 001  HOPE BASE TABLES & SAMPLE DATA
+-- 
 -- ============================================================================
 CREATE TABLE employee (
     empno     VARCHAR(5) NOT NULL PRIMARY KEY,
@@ -480,7 +494,7 @@ INSERT INTO salesDetail VALUES('TR000001','PC0002', 10);
 -- (Paste any remaining salesDetail INSERT rows from your original HopeDB_audit.sql here)
 
 -- ============================================================================
--- 002  AUTHENTICATION & AUTHORISATION (RBAC + PER-USER PERMISSIONS)
+-- 
 -- ============================================================================
 CREATE TABLE app_role (
     role_id     SERIAL PRIMARY KEY,
@@ -541,7 +555,9 @@ CREATE TABLE app_user (
 );
 CREATE UNIQUE INDEX uq_app_user_email ON app_user (lower(email)) WHERE email IS NOT NULL;
 
-CREATE OR REPLACE FUNCTION fn_app_user_touch() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION fn_app_user_touch() RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public, pg_temp AS $$
 BEGIN
     NEW.updated_at := now();
     IF NEW.is_blocked AND NEW.blocked_at IS NULL THEN
@@ -555,7 +571,7 @@ BEGIN
     END IF;
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
 
 CREATE TRIGGER trg_app_user_touch
     BEFORE INSERT OR UPDATE ON app_user
@@ -577,7 +593,9 @@ CREATE TABLE app_user_permission (
 CREATE UNIQUE INDEX uq_user_permission_live
     ON app_user_permission (user_id, right_id) WHERE NOT is_deleted;
 
-CREATE OR REPLACE FUNCTION fn_permission_soft_delete() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION fn_permission_soft_delete() RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public, pg_temp AS $$
 BEGIN
     IF NEW.is_deleted AND NEW.deleted_at IS NULL THEN
         NEW.deleted_at := now();
@@ -587,13 +605,14 @@ BEGIN
     END IF;
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
 
 CREATE TRIGGER trg_permission_soft_delete
     BEFORE INSERT OR UPDATE ON app_user_permission
     FOR EACH ROW EXECUTE FUNCTION fn_permission_soft_delete();
 
-CREATE OR REPLACE VIEW vw_user_effective_rights AS
+CREATE OR REPLACE VIEW vw_user_effective_rights
+WITH (security_invoker = true) AS
 SELECT u.user_id, u.username, g.right_id, g.right_code, m.module_code, 'ROLE'::text AS source
 FROM app_user u
 JOIN app_role_right rr ON rr.role_id = u.role_id
@@ -609,13 +628,15 @@ JOIN app_module m          ON m.module_id = g.module_id
 WHERE u.is_active AND NOT u.is_blocked;
 
 CREATE OR REPLACE FUNCTION fn_user_has_right(p_user_id INT, p_right_code VARCHAR)
-RETURNS BOOLEAN LANGUAGE sql STABLE AS $$
+RETURNS BOOLEAN
+LANGUAGE sql STABLE
+SET search_path = public, pg_temp AS $$
     SELECT EXISTS (SELECT 1 FROM vw_user_effective_rights
                     WHERE user_id = p_user_id AND right_code = p_right_code);
 $$;
 
 -- ============================================================================
--- 003  PASSWORD RESET / SET-PASSWORD TOKENS
+-- 
 -- ============================================================================
 CREATE TABLE password_reset_token (
     token_id   BIGSERIAL PRIMARY KEY,
@@ -635,7 +656,9 @@ CREATE OR REPLACE FUNCTION fn_issue_password_token(
     p_username VARCHAR,
     p_purpose  VARCHAR  DEFAULT 'RESET_PASSWORD',
     p_ttl      INTERVAL DEFAULT INTERVAL '1 hour')
-RETURNS TEXT LANGUAGE plpgsql AS $$
+RETURNS TEXT
+LANGUAGE plpgsql
+SET search_path = public, pg_temp AS $$
 DECLARE
     v_user_id INT;
     v_raw     TEXT;
@@ -662,7 +685,9 @@ END;
 $$;
 
 CREATE OR REPLACE FUNCTION fn_consume_password_token(p_raw_token TEXT, p_new_hash TEXT)
-RETURNS INT LANGUAGE plpgsql AS $$
+RETURNS INT
+LANGUAGE plpgsql
+SET search_path = public, pg_temp AS $$
 DECLARE
     v_tok password_reset_token%ROWTYPE;
 BEGIN
@@ -712,14 +737,16 @@ ALTER TABLE product
     ADD COLUMN deleted_at TIMESTAMPTZ,
     ADD CONSTRAINT ck_product_soft_delete CHECK (is_active = (deleted_at IS NULL));
 
-CREATE OR REPLACE FUNCTION fn_stamp_soft_delete() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION fn_stamp_soft_delete() RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public, pg_temp AS $$
 BEGIN
     IF NEW.is_active THEN NEW.deleted_at := NULL;
     ELSIF NEW.deleted_at IS NULL THEN NEW.deleted_at := now();
     END IF;
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
 
 CREATE TRIGGER trg_customer_soft_delete BEFORE INSERT OR UPDATE ON customer
     FOR EACH ROW EXECUTE FUNCTION fn_stamp_soft_delete();
@@ -734,7 +761,9 @@ CREATE TABLE priceHist (
 );
 
 CREATE OR REPLACE FUNCTION fn_price_as_of(p_prodcode VARCHAR, p_date DATE DEFAULT CURRENT_DATE)
-RETURNS NUMERIC(10,2) LANGUAGE sql STABLE AS $$
+RETURNS NUMERIC(10,2)
+LANGUAGE sql STABLE
+SET search_path = public, pg_temp AS $$
     SELECT h.unitPrice
       FROM priceHist h
      WHERE h.prodCode = p_prodcode AND h.effDate <= p_date
@@ -745,7 +774,8 @@ $$;
 CREATE OR REPLACE FUNCTION fn_product_prices_as_of(p_date DATE DEFAULT CURRENT_DATE)
 RETURNS TABLE (prodcode VARCHAR, description VARCHAR, unit VARCHAR,
                unitprice NUMERIC(10,2), price_effdate DATE)
-LANGUAGE sql STABLE AS $$
+LANGUAGE sql STABLE
+SET search_path = public, pg_temp AS $$
     SELECT p.prodCode, p.description, p.unit, ph.unitPrice, ph.effDate
       FROM product p
       LEFT JOIN LATERAL (SELECT h.unitPrice, h.effDate
@@ -755,13 +785,16 @@ LANGUAGE sql STABLE AS $$
      ORDER BY p.prodCode;
 $$;
 
-CREATE OR REPLACE VIEW vw_customer_active AS
+CREATE OR REPLACE VIEW vw_customer_active
+WITH (security_invoker = true) AS
 SELECT custno, custname, address, payterm FROM customer WHERE is_active;
 
-CREATE OR REPLACE VIEW vw_product_active AS
+CREATE OR REPLACE VIEW vw_product_active
+WITH (security_invoker = true) AS
 SELECT prodCode, description, unit FROM product WHERE is_active;
 
-CREATE OR REPLACE VIEW vw_product_current_price AS
+CREATE OR REPLACE VIEW vw_product_current_price
+WITH (security_invoker = true) AS
 SELECT p.prodCode, p.description, p.unit, ph.unitPrice, ph.effDate AS price_effdate
   FROM vw_product_active p
   LEFT JOIN LATERAL (SELECT h.unitPrice, h.effDate
@@ -769,7 +802,8 @@ SELECT p.prodCode, p.description, p.unit, ph.unitPrice, ph.effDate AS price_effd
                       WHERE h.prodCode = p.prodCode AND h.effDate <= CURRENT_DATE
                       ORDER BY h.effDate DESC LIMIT 1) ph ON TRUE;
 
-CREATE OR REPLACE VIEW vw_sales_detail_priced AS
+CREATE OR REPLACE VIEW vw_sales_detail_priced
+WITH (security_invoker = true) AS
 SELECT s.transNo, s.salesDate, s.custNo, sd.prodCode, sd.quantity,
        pr.unitPrice, sd.quantity * pr.unitPrice AS line_total
   FROM sales s
@@ -785,7 +819,9 @@ SELECT s.transNo, s.salesDate, s.custNo, sd.prodCode, sd.quantity,
 ALTER TABLE jobHistory
     ADD CONSTRAINT uq_jobhistory_emp_effdate UNIQUE (empNo, effDate);
 
-CREATE OR REPLACE FUNCTION fn_validate_jobhistory() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION fn_validate_jobhistory() RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public, pg_temp AS $$
 DECLARE
     v_hiredate DATE;
     v_sepdate  DATE;
@@ -807,13 +843,14 @@ BEGIN
 
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
 
 CREATE TRIGGER trg_validate_jobhistory
     BEFORE INSERT OR UPDATE ON jobHistory
     FOR EACH ROW EXECUTE FUNCTION fn_validate_jobhistory();
 
-CREATE OR REPLACE VIEW vw_employee_current_job AS
+CREATE OR REPLACE VIEW vw_employee_current_job
+WITH (security_invoker = true) AS
 WITH ranked_history AS (
     SELECT
         jh.empNo,
@@ -864,7 +901,8 @@ CREATE TABLE audit_log (
 );
 
 CREATE OR REPLACE FUNCTION fn_set_audit_user(p_user_id INT) RETURNS VOID
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql
+SET search_path = public, pg_temp AS $$
 DECLARE
     v_name VARCHAR;
 BEGIN
@@ -878,7 +916,8 @@ END;
 $$;
 
 CREATE OR REPLACE FUNCTION audit_user() RETURNS TRIGGER
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql
+SET search_path = public, pg_temp AS $$
 DECLARE
     v_uid_txt TEXT  := NULLIF(current_setting('app.current_user_id', true), '');
     v_uname   TEXT  := NULLIF(current_setting('app.current_username', true), '');
@@ -905,11 +944,13 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION fn_audit_log_immutable() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION fn_audit_log_immutable() RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public, pg_temp AS $$
 BEGIN
     RAISE EXCEPTION 'audit_log is append-only (% not allowed)', TG_OP;
 END;
-$$ LANGUAGE plpgsql;
+$$;
 
 CREATE TRIGGER trg_audit_log_immutable
     BEFORE UPDATE OR DELETE ON audit_log
@@ -961,15 +1002,40 @@ CREATE INDEX idx_product_desc_prefix  ON product  (lower(description) text_patte
 CREATE INDEX idx_customer_payterm     ON customer (payterm) WHERE is_active;
 
 DO $$
+DECLARE
+    v_trgm_schema TEXT;
 BEGIN
-    BEGIN
-        CREATE EXTENSION IF NOT EXISTS pg_trgm;
-    EXCEPTION WHEN OTHERS THEN
-        RAISE NOTICE 'pg_trgm not available (%): skipping trigram indexes; ILIKE ''%%x%%'' will seq-scan', SQLERRM;
-    END;
-    IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm') THEN
-        CREATE INDEX idx_customer_name_trgm ON customer USING gin (custname gin_trgm_ops);
-        CREATE INDEX idx_product_desc_trgm  ON product  USING gin (description gin_trgm_ops);
+    SELECT n.nspname INTO v_trgm_schema
+      FROM pg_extension e
+      JOIN pg_namespace n ON n.oid = e.extnamespace
+     WHERE e.extname = 'pg_trgm';
+
+    IF v_trgm_schema IS NULL THEN
+        BEGIN
+            IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'extensions') THEN
+                CREATE EXTENSION IF NOT EXISTS pg_trgm SCHEMA extensions;
+            ELSE
+                CREATE EXTENSION IF NOT EXISTS pg_trgm;
+            END IF;
+        EXCEPTION WHEN OTHERS THEN
+            RAISE NOTICE 'pg_trgm not available (%): skipping trigram indexes; ILIKE ''%%x%%'' will seq-scan', SQLERRM;
+        END;
+
+        SELECT n.nspname INTO v_trgm_schema
+          FROM pg_extension e
+          JOIN pg_namespace n ON n.oid = e.extnamespace
+         WHERE e.extname = 'pg_trgm';
+    END IF;
+
+    IF v_trgm_schema IS NOT NULL THEN
+        EXECUTE format(
+            'CREATE INDEX idx_customer_name_trgm ON public.customer USING gin (custname %I.gin_trgm_ops)',
+            v_trgm_schema
+        );
+        EXECUTE format(
+            'CREATE INDEX idx_product_desc_trgm ON public.product USING gin (description %I.gin_trgm_ops)',
+            v_trgm_schema
+        );
     END IF;
 END $$;
 
@@ -1051,6 +1117,7 @@ INSERT INTO app_role (role_code, role_name, description, is_system) VALUES
     ('STAFF',         'General Staff',        'Read-only on customers, products and sales.',                     TRUE)
 ON CONFLICT (role_code) DO NOTHING;
 
+-- Note: EXEC_VIEW receives REPORTS_HR via m.module_code = 'REPORTS'; gate salary columns on HR_SALARY_VIEW in your report query.
 INSERT INTO app_role_right (role_id, right_id)
 SELECT r.role_id, g.right_id
   FROM app_role r
@@ -1122,7 +1189,7 @@ SELECT prodCode, DATE '2011-01-01', ROUND(unitPrice * 1.05, 2)
 ON CONFLICT (prodCode, effDate) DO NOTHING;
 
 -- ============================================================================
--- 030  SEED: HR DEMO DATA & DEMO APPLICATION USERS
+-- 030  SEED: HR DEMO DATA & DEMO APPLICATION USERS (ONE PER ROLE)
 -- ============================================================================
 INSERT INTO employee (empno, lastname, firstname, gender, birthdate, hiredate, sepDate) VALUES
     ('00065', 'Reyes',   'Camille', 'F', '1991-04-12', '2011-04-18', NULL),
@@ -1138,16 +1205,62 @@ INSERT INTO jobHistory (empNo, jobCode, effDate, salary, deptCode) VALUES
     ('00069', 'ACCT', '2012-03-01', 50000.00, 'PAY')
 ON CONFLICT DO NOTHING;
 
-INSERT INTO app_user (username, full_name, role_id, empno)
-SELECT v.username, v.full_name, r.role_id, v.empno
+INSERT INTO app_user (username, full_name, email, role_id, empno)
+SELECT v.username, v.full_name, v.email, r.role_id, v.empno
   FROM (VALUES
-    ('jsmith',   'John Smith',      'IT_ADMIN',   '00001'),
-    ('tdavis',   'Tom Davis',       'EXEC_VIEW',  '00011'),
-    ('creyes',   'Camille Reyes',   'HR_MANAGER', '00065'),
-    ('gmendoza', 'Gabriel Mendoza', 'HR_STAFF',   '00067')
-  ) AS v(username, full_name, role_code, empno)
+    ('jsmith',   'John Smith',      'jsmith@hope.local',   'IT_ADMIN',      '00001'),
+    ('tdavis',   'Tom Davis',       'tdavis@hope.local',   'EXEC_VIEW',     '00011'),
+    ('creyes',   'Camille Reyes',   'creyes@hope.local',   'HR_MANAGER',    '00065'),
+    ('gmendoza', 'Gabriel Mendoza', 'gmendoza@hope.local', 'HR_STAFF',      '00067'),
+    ('echua',    'Evangeline Chua', 'echua@hope.local',    'SALES_MANAGER', '00029'),
+    ('dking',    'Don King',        'dking@hope.local',    'SALES_STAFF',   '00005'),
+    ('bsoriano', 'Beatriz Soriano', 'bsoriano@hope.local', 'STAFF',         '00069')
+  ) AS v(username, full_name, email, role_code, empno)
   JOIN app_role r ON r.role_code = v.role_code
 ON CONFLICT (username) DO NOTHING;
 
--- Clear session audit username so future queries on this connection aren't tagged as 'seed'
-SELECT set_config('app.current_username', '', false);
+-- Reset session audit context so pooled connections aren't tagged as 'seed'
+RESET app.current_username;
+RESET app.current_user_id;
+
+-- ============================================================================
+
+-- ============================================================================
+-- Because this app uses custom RBAC (app_user) rather than Supabase Auth,
+-- lock down public Data API access (anon / authenticated) via RLS default-deny
+-- and explicit REVOKEs, while keeping full access for postgres / service_role.
+DO $$
+DECLARE
+    v_tbl  TEXT;
+    v_role TEXT;
+BEGIN
+    FOREACH v_tbl IN ARRAY ARRAY[
+        'employee', 'department', 'job', 'jobhistory',
+        'customer', 'product', 'pricehist', 'sales', 'salesdetail',
+        'app_role', 'app_module', 'app_right', 'app_role_right',
+        'app_user', 'app_user_permission', 'password_reset_token', 'audit_log'
+    ]
+    LOOP
+        EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', v_tbl);
+    END LOOP;
+
+    FOREACH v_role IN ARRAY ARRAY['anon', 'authenticated']
+    LOOP
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = v_role) THEN
+            EXECUTE format('REVOKE ALL ON ALL TABLES IN SCHEMA public FROM %I', v_role);
+            EXECUTE format('REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM %I', v_role);
+            EXECUTE format('REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM %I', v_role);
+        END IF;
+    END LOOP;
+
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+        GRANT USAGE ON SCHEMA public TO service_role;
+        GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
+        GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role;
+        GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO service_role;
+    END IF;
+END $$;
+
+REVOKE EXECUTE ON FUNCTION public.fn_issue_password_token(VARCHAR, VARCHAR, INTERVAL) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION public.fn_consume_password_token(TEXT, TEXT) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION public.fn_set_audit_user(INT) FROM PUBLIC;
