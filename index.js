@@ -4562,30 +4562,21 @@ function roleHeaderBadge() {
   // 1. Trigger report re-render immediately when #rf-emp dropdown changes
   document.addEventListener('change', function (e) {
     if (!e.target || e.target.id !== 'rf-emp') return;
-    var val = e.target.value;
-    // Update the hidden/internal filter state and re-render via existing report tab click or direct sync
-    var hr = null;
-    try { hr = JSON.parse(window.localStorage.getItem(HR_KEY) || 'null'); } catch (err) {}
-    if (hr && Array.isArray(hr.emps)) {
-      // Move selected employee temporarily or re-trigger Sprint 4 report render
-      var activeNav = document.querySelector('.rep-nav button.active, [data-s4="rep-tab"].active, .s4-rep-item.active');
-      // Dispatch click on a synthetic runner if Sprint 4 listens to data-s4="run-rep"
-      var runner = document.querySelector('[data-s4="run-rep"]');
-      if (runner) {
-        runner.click();
-        return;
-      }
-      var tmp = document.createElement('button');
-      tmp.type = 'button';
-      tmp.setAttribute('data-s4', 'run-rep');
-      tmp.style.display = 'none';
-      document.body.appendChild(tmp);
-      tmp.click();
-      tmp.remove();
+    var runner = document.querySelector('[data-s4="run-rep"]');
+    if (runner) {
+      runner.click();
+      return;
     }
+    var tmp = document.createElement('button');
+    tmp.type = 'button';
+    tmp.setAttribute('data-s4', 'run-rep');
+    tmp.style.display = 'none';
+    document.body.appendChild(tmp);
+    tmp.click();
+    tmp.remove();
   });
 
-  // 2. Keep hope_erp_hr_v1.hist hydrated from Supabase whenever HR saves or Reports opens
+  // 2. Sync ONLY real jobhistory rows from Supabase into localStorage & store.hr.hist
   async function syncJobHistoryFromSupabase() {
     var db = window.supabaseClient;
     if (!db) return;
@@ -4594,22 +4585,8 @@ function roleHeaderBadge() {
     if (!hr || !Array.isArray(hr.emps)) return;
 
     var res = await db.from('jobhistory').select('*').eq('del', false);
-    if (res && Array.isArray(res.data) && res.data.length > 0) {
+    if (res && Array.isArray(res.data)) {
       hr.hist = res.data;
-      // Ensure every employee in hr.emps has at least 1 jobhistory entry locally
-      hr.emps.forEach(function (emp) {
-        var hasRow = hr.hist.some(function (h) { return h.empno === emp.empno && !h.del; });
-        if (!hasRow) {
-          hr.hist.push({
-            empno: emp.empno,
-            jobcode: (hr.jobs && hr.jobs[0] ? hr.jobs[0].jobcode : 'SA1'),
-            deptcode: (hr.depts && hr.depts[0] ? hr.depts[0].deptcode : 'BR1'),
-            effdate: emp.hiredate || new Date().toISOString().slice(0, 10),
-            salary: 30000,
-            del: false
-          });
-        }
-      });
       try { window.localStorage.setItem(HR_KEY, JSON.stringify(hr)); } catch (err) {}
       if (window.store && window.store.hr) {
         window.store.hr.hist = hr.hist;
@@ -4617,7 +4594,6 @@ function roleHeaderBadge() {
     }
   }
 
-  // Sync on boot and whenever switching to Reports
   window.addEventListener('load', function () {
     setTimeout(syncJobHistoryFromSupabase, 800);
   });
