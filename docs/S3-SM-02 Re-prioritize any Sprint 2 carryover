@@ -1,0 +1,30 @@
+# Sprint 3 — Re-prioritize Sprint 2 Carryover (S3-SM-02)
+**Project:** INFOMAN  
+**Role:** Scrum Master  
+**Sprint:** Sprint 3  
+**Status:** Completed  
+
+---
+
+## 1. Sprint 2 Carryover Audit
+- **UI/UX Deliverables (`S2-UIX-02` to `S2-UIX-05`):** All wireframes, hi-fi mockups, empty/error states, and usability reviews were completed and merged in Sprint 2 (`#65`–`#68`) — **0 carryover**.
+- **Scrum Master Governance (`S2-SM-01` to `S2-SM-05`):** Sprint 2 planning, retro follow-up (`#100`), mid-sprint check, velocity/burndown, and Sprint 2 review/retrospective were finalized — **0 carryover**.
+- **Minor Carryover / Technical Cleanup Items:**
+  - Finalizing remaining front-end polish and alignment with new Sprint 3 HR/Employee module views (`index.html`, `index.css`, `index.js`).
+  - Ensuring all PR links in the `Task Plan` sheet are synchronized immediately upon merge.
+
+---
+
+## 2. Sprint 3 Priority Order (Post-Carryover Triage)
+
+| Priority | Task Group | Scope & Rationale | Target Order |
+| :--- | :--- | :--- | :--- |
+| **P1 (Critical Path)** | **DB Admin (`S3-DBA-01` to `S3-DBA-06`)** | Employee/department views, job history validation, `app_user` linking, delete checks, demo data, and indexes/backup scripts — required foundation before dev & testing | **1st (Completed / Merged)** |
+| **P2 (Core Features)** | **Developer (`S3-DEV-01` to `S3-DEV-08`)** | Department & Job CRUD, Employee list/search/filter, create/edit/soft-delete forms, job history promotions/transfers, profile timeline, and role-based visibility (`View Job History` right) | **2nd (Active)** |
+| **P3 (Verification)** | **Tester (`S3-TST-01`+)** | Test cases and QA verification across department, job, employee, and job history workflows | **3rd (Queued)** |
+| **P4 (Governance)** | **Scrum Master (`S3-SM-03` to `S3-SM-05`)** | Mid-sprint impediment log, velocity & Sprint 4 risk register, and Sprint 3 review/retrospective | **Ongoing** |
+
+---
+
+## 3. Outcome
+No major unfinished Sprint 2 deliverables blocked Sprint 3 kickoff; backlog priorities are locked in with DB schema/views leading into Developer CRUD/history implementation and QA testing.
