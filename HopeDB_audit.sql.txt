@@ -3,7 +3,7 @@
 -- Includes: Migrations 001–007 + Seeds 010, 011, 020, 030 + Section 040 RLS/Grant Hardening
 
 -- ============================================================================
--- 
+-- CLEAN RESET
 -- ============================================================================
 DROP VIEW IF EXISTS vw_sales_detail_priced CASCADE;
 DROP VIEW IF EXISTS vw_product_current_price CASCADE;
