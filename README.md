@@ -1,6 +1,6 @@
 # INFOMAN — Hope, Inc. ERP System
 
-An Enterprise Resource Planning (ERP) web application and database system developed for **Information Management (INFOMAN)**, featuring customer, product, sales, payment, reporting, and audit management modules[cite: 5, 7].
+An Enterprise Resource Planning (ERP) web application and database system developed for **Information Management (INFOMAN)**, featuring customer, product, sales, payment, reporting, and audit management modules
 
 ---
 
