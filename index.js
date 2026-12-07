@@ -1426,6 +1426,14 @@ async function doGoogleAuth() {
   H.views.users = function (s) { S = s; return origUsers(s); };
   if (origAudit) H.views.audit = function (s) { S = s; return origAudit(s); };
 
+  document.addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest('[data-go]');
+    var dest = btn && btn.getAttribute('data-go');
+    if (dest && ['dashboard', 'users', 'audit', 'customers', 'products', 'hr', 'sales', 'reports'].indexOf(dest) !== -1) {
+      try { window.sessionStorage.setItem('hope_erp_screen', dest); } catch (err) {}
+    }
+  }, true);
+
   /* --- constants --- */
   var PER = 10;
   var TERMS = { COD: 'COD', '30D': 'Net 30', '45D': 'Net 45' };
