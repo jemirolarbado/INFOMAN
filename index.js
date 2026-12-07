@@ -269,7 +269,7 @@
         moduleCard('mc-ink', 'hr', 'Human Resources', 'Employees, jobs, departments, history.') +
         moduleCard('mc-coral', 'sales', 'Sales', 'Orders with line items and totals.') +
       '</section></main>' +
-      '<footer class="page-foot">Hope, Inc. ERP Information Management project prototype</footer>';
+      '<footer class="page-foot"></footer>';
   }
 
   function authShell(left, card) {
