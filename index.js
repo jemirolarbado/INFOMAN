@@ -4423,3 +4423,114 @@ function roleHeaderBadge() {
   }).observe(document.documentElement, { childList: true, subtree: true });
   restoreDrafts();
 })(window, document);
+
+/* ---- Failed Login Attempt Lockout (5 attempts -> 30s cooldown) ---- */
+(function () {
+  var MAX_ATTEMPTS = 5;
+  var LOCKOUT_MS = 30 * 1000; // 30 seconds
+  var KEY = 'hope_erp_login_lockout_v1';
+  var timer = null;
+
+  function load() {
+    try { return JSON.parse(window.localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; }
+  }
+  function save(data) {
+    try { window.localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
+  }
+  function norm(email) {
+    return String(email || 'default').trim().toLowerCase();
+  }
+  function getEls() {
+    var emailEl = document.getElementById('l-email');
+    var pwEl = document.getElementById('l-pw');
+    var errEl = document.getElementById('form-error');
+    var form = emailEl ? emailEl.closest('form') : null;
+    var btnEl = form ? form.querySelector('button[type="submit"]') : null;
+    return { emailEl: emailEl, pwEl: pwEl, errEl: errEl, form: form, btnEl: btnEl };
+  }
+  function showMsg(errEl, text) {
+    if (!errEl) return;
+    errEl.textContent = text;
+    errEl.hidden = !text;
+  }
+  function startCountdown(email) {
+    clearInterval(timer);
+    var tick = function () {
+      var els = getEls();
+      if (!els.emailEl) { clearInterval(timer); return; }
+      var rec = load()[norm(email)];
+      var left = rec && rec.lockedUntil ? Math.ceil((rec.lockedUntil - Date.now()) / 1000) : 0;
+      if (left > 0) {
+        if (els.btnEl) els.btnEl.disabled = true;
+        if (els.pwEl) els.pwEl.disabled = true;
+        showMsg(els.errEl, 'Too many failed attempts. Try again in ' + left + 's.');
+      } else {
+        clearInterval(timer);
+        if (els.btnEl) els.btnEl.disabled = false;
+        if (els.pwEl) els.pwEl.disabled = false;
+        showMsg(els.errEl, '');
+        var all = load();
+        delete all[norm(email)];
+        save(all);
+      }
+    };
+    tick();
+    timer = setInterval(tick, 1000);
+  }
+
+  // 1. Block submit if currently locked out
+  document.addEventListener('submit', function (e) {
+    var els = getEls();
+    if (!els.form || e.target !== els.form) return;
+    var email = els.emailEl ? els.emailEl.value : '';
+    var rec = load()[norm(email)];
+    if (rec && rec.lockedUntil && Date.now() < rec.lockedUntil) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      startCountdown(email);
+    }
+  }, true);
+
+  // 2. Watch #form-error for failed sign-in messages & clear counter on login success
+  var observer = new MutationObserver(function () {
+    var els = getEls();
+    // User signed in (#l-email disappeared) -> reset lockout records
+    if (!els.emailEl) {
+      clearInterval(timer);
+      save({});
+      return;
+    }
+    // Check if an active lockout applies when login view renders
+    var email = els.emailEl.value;
+    var rec0 = load()[norm(email)];
+    if (rec0 && rec0.lockedUntil && Date.now() < rec0.lockedUntil) {
+      startCountdown(email);
+      return;
+    }
+    // Detect new error shown in #form-error after a failed login submit
+    if (els.errEl && !els.errEl.hidden && els.errEl.textContent && !els.errEl.dataset.guardHandled) {
+      var rawMsg = els.errEl.textContent.trim();
+      if (/too many failed|attempt.*remaining/i.test(rawMsg)) return;
+      els.errEl.dataset.guardHandled = '1';
+      setTimeout(function () { if (els.errEl) delete els.errEl.dataset.guardHandled; }, 300);
+
+      var all = load();
+      var k = norm(email);
+      var rec = all[k] || { attempts: 0, lockedUntil: 0 };
+      rec.attempts += 1;
+      if (rec.attempts >= MAX_ATTEMPTS) {
+        rec.lockedUntil = Date.now() + LOCKOUT_MS;
+        all[k] = rec;
+        save(all);
+        startCountdown(email);
+      } else {
+        all[k] = rec;
+        save(all);
+        var rem = MAX_ATTEMPTS - rec.attempts;
+        showMsg(els.errEl, rawMsg + ' (' + rem + ' attempt' + (rem === 1 ? '' : 's') + ' remaining)');
+      }
+    }
+  });
+
+  observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+})();
