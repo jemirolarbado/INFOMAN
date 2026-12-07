@@ -674,9 +674,16 @@
     if (S.me && authedScreens.indexOf(S.screen) !== -1) {
       try { window.sessionStorage.setItem('hope_erp_screen', S.screen); } catch (e) {}
     }
-    if (S.modal) {
+if (S.modal) {
+      var t = H.byId(S.users, S.modal.id);
+      var ok = S.modal.type === 'myrights' ? !!S.me
+        : S.modal.type === 'edit' ? (t && H.canManage(S.me, t))
+        : S.modal.type === 'delete' ? (t && H.canDelete(S.me, t))
+        : (t && H.canRights(S.me, t));
+      if (!ok) S.modal = null;
+    }
 
-   switch (S.screen) {
+    switch (S.screen) {
     case 'register': html = V.register(S); break;
     case 'login': html = V.login(S); break;
     case 'reset': html = V.reset(S); break;
