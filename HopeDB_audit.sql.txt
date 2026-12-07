@@ -636,7 +636,7 @@ SET search_path = public, pg_temp AS $$
 $$;
 
 -- ============================================================================
--- 
+-- CUSTOMER / PRODUCT SOFT DELETE & PRICE HISTORY
 -- ============================================================================
 CREATE TABLE password_reset_token (
     token_id   BIGSERIAL PRIMARY KEY,
@@ -1224,7 +1224,7 @@ RESET app.current_username;
 RESET app.current_user_id;
 
 -- ============================================================================
-
+040  SUPABASE RLS & GRANT HARDENING (BACKEND-ONLY ACCESS MODEL)
 -- ============================================================================
 -- Because this app uses custom RBAC (app_user) rather than Supabase Auth,
 -- lock down public Data API access (anon / authenticated) via RLS default-deny
