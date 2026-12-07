@@ -44,7 +44,7 @@ DROP FUNCTION IF EXISTS fn_permission_soft_delete() CASCADE;
 DROP FUNCTION IF EXISTS fn_app_user_touch() CASCADE;
 
 -- ============================================================================
--- 
+-- HOPE BASE TABLES & SAMPLE DATA
 -- ============================================================================
 CREATE TABLE employee (
     empno     VARCHAR(5) NOT NULL PRIMARY KEY,
