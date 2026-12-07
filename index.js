@@ -269,7 +269,7 @@
         moduleCard('mc-ink', 'hr', 'Human Resources', 'Employees, jobs, departments, history.') +
         moduleCard('mc-coral', 'sales', 'Sales', 'Orders with line items and totals.') +
       '</section></main>' +
-      '<footer class="page-foot"></footer>';
+      '<footer class="page-foot">Hope, Inc. ERP Information Management project prototype</footer>';
   }
 
   function authShell(left, card) {
@@ -286,14 +286,14 @@
       '<p>Create an account in under a minute. Verify your email with a 6-digit code, then an Admin approves it.</p>' +
       '<ul class="auth-list"><li>' + TICK + 'Starts with User access</li><li>' + TICK + 'Verify via 6-digit Gmail OTP</li><li>' + TICK + 'An Admin approves new accounts</li></ul>';
 
-   if (S.verifyOtp) {
+    if (S.verifyOtp) {
       var otpCard = '<form class="auth-card" data-form="verify_otp" novalidate>' +
         '<div><h2>Verify your email</h2><div class="sub">We sent a confirmation email with a 6-digit OTP code to <b>' + H.esc(S.verifyOtp.email) + '</b>.</div></div>' +
         '<div class="msg msg-note">Check your Gmail inbox and enter the 6-digit OTP below to send your registration to Admin/CEO for approval.</div>' +
         '<div class="field"><label for="r-otp">6-digit OTP Code</label><input class="input" id="r-otp" type="text" inputmode="numeric" maxlength="6" placeholder="123456" required></div>' +
         '<div class="msg msg-err" id="form-error" role="alert" hidden></div>' +
         '<button type="submit" class="btn btn-primary btn-block">Verify OTP & Submit Registration</button>' +
-        '<div class="center-txt">Didn\'t receive the email? <button type="button" class="link" data-act="resend-otp">Resend OTP</button> · <button type="button" class="link" data-act="go" data-arg="landing">Back to landing page</button></div>' +
+        '<div class="center-txt">Didn\'t receive the email? <button type="button" class="link" data-act="resend-otp">Resend OTP</button> · <button type="button" class="link" data-act="go" data-arg="register">Change email</button></div>' +
       '</form>';
       return authShell(left, otpCard);
     }
@@ -667,14 +667,10 @@
 
   function deny() { toast('You do not have permission for that action.'); }
 
- function render() {
+  function render() {
     var V = H.views, html;
-    var authedScreens = ['dashboard', 'users', 'audit', 'customers', 'products', 'hr', 'sales', 'reports'];
-    if (authedScreens.indexOf(S.screen) !== -1 && !S.me) S.screen = 'login';
-    if (S.me && authedScreens.indexOf(S.screen) !== -1) {
-      try { window.sessionStorage.setItem('hope_erp_screen', S.screen); } catch (e) {}
-    }
-if (S.modal) {
+    if ((S.screen === 'dashboard' || S.screen === 'users') && !S.me) S.screen = 'login';
+    if (S.modal) {
       var t = H.byId(S.users, S.modal.id);
       var ok = S.modal.type === 'myrights' ? !!S.me
         : S.modal.type === 'edit' ? (t && H.canManage(S.me, t))
@@ -683,7 +679,7 @@ if (S.modal) {
       if (!ok) S.modal = null;
     }
 
-    switch (S.screen) {
+   switch (S.screen) {
     case 'register': html = V.register(S); break;
     case 'login': html = V.login(S); break;
     case 'reset': html = V.reset(S); break;
@@ -701,10 +697,7 @@ if (S.modal) {
 
 function go(to) {
     S.screen = to;
-    try {
-      var publicScreens = ['landing', 'login', 'register', 'reset', 'oauth_loading'];
-      if (publicScreens.indexOf(to) === -1) window.sessionStorage.setItem('hope_erp_screen', to);
-    } catch (e) {}
+    try { window.sessionStorage.setItem('hope_erp_screen_v1', to); } catch (e) {}
     S.modal = null;
     if (to !== 'login') S.flash = null;
     if (to !== 'reset') {
@@ -808,52 +801,13 @@ function go(to) {
     go('dashboard');
   }
 
-  function validateEmail(raw) {
-  var email = (raw || '').trim().toLowerCase();
-  if (!email) return 'Please enter your email address.';
-
-  // 1. Strict structure check: user@domain.tld (TLD must be 2–10 letters, no spaces/double dots)
-  var strictPattern = /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,10}$/;
-  if (!strictPattern.test(email)) {
-    return 'Please enter a valid email address (e.g., name@gmail.com).';
-  }
-
-  // 2. Catch common provider & TLD typos before sending an OTP into the void
-  var domain = email.split('@')[1];
-  var typoSuggestions = {
-    'gmailc.om': 'gmail.com',
-    'gmai.lcom': 'gmail.com',
-    'gmial.com': 'gmail.com',
-    'gmal.com': 'gmail.com',
-    'gamil.com': 'gmail.com',
-    'gnail.com': 'gmail.com',
-    'gmail.co': 'gmail.com',
-    'gmail.cm': 'gmail.com',
-    'gmail.con': 'gmail.com',
-    'yaho.com': 'yahoo.com',
-    'yahoo.co': 'yahoo.com',
-    'yahoo.con': 'yahoo.com',
-    'hotmial.com': 'hotmail.com',
-    'hotmail.con': 'hotmail.com',
-    'outlok.com': 'outlook.com',
-    'outlook.con': 'outlook.com'
-  };
-
-  if (typoSuggestions[domain]) {
-    return 'Did you mean ' + email.split('@')[0] + '@' + typoSuggestions[domain] + '? Please fix the email typo.';
-  }
-
-  return null; // Valid email!
-}
-
-async function doRegister() {
+  async function doRegister() {
     var first = val('r-first'), last = val('r-last'), email = val('r-email').toLowerCase();
     var pw = document.getElementById('r-pw') ? document.getElementById('r-pw').value : '';
     var repw = document.getElementById('r-repw') ? document.getElementById('r-repw').value : '';
 
     if (!first || !last) return formError('Enter your first and last name.');
-    var emailErr = validateEmail(email);
-    if (emailErr) return formError(emailErr);
+    if (!EMAIL_RE.test(email)) return formError('Enter a valid email address.');
     if (!pw || pw.length < 6) return formError('Password must be at least 6 characters.');
     if (pw !== repw) return formError('Passwords do not match.');
     if (!db) return formError('Unable to connect to Supabase. Please try again.');
@@ -972,9 +926,7 @@ async function doGoogleAuth() {
   if (existing.data && existing.data.status === 'Active') {
     S.me = existing.data;
     window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
-    var savedOAuthScr = null;
-      try { savedOAuthScr = window.sessionStorage.getItem('hope_erp_screen'); } catch (e) {}
-      go(savedOAuthScr || 'dashboard');
+    go('dashboard');
     return true;
   }
 
@@ -1261,10 +1213,10 @@ async function doGoogleAuth() {
       case 'google-auth': doGoogleAuth(); break;
       case 'resend-otp': resendOtp(); break;
       case 'logout':
+        try { window.sessionStorage.removeItem('hope_erp_page_v1'); } catch (e) {}
         S.me = null;
         S.modal = null;
         H.saveSession(null);
-       try { window.sessionStorage.removeItem('hope_erp_screen'); } catch (e) {}
         if (db) db.auth.signOut();
         go('landing');
         break;
@@ -1288,18 +1240,7 @@ async function doGoogleAuth() {
       case 'overlay': if (e.target === el) closeModal(); break;
       case 'modall': setModule(arg, true); break;
       case 'modnone': setModule(arg, false); break;
-      case 'stub':
-        var stubMap = {
-          'Customers':       'customers',
-          'Products':        'products',
-          'Human Resources': 'hr',
-          'Sales':           'sales',
-          'Reports':         'reports'
-        };
-        if (stubMap[arg]) {
-          go(stubMap[arg]);
-        }
-        break;
+      case 'stub': toast(arg + ' is outside the pages built for this task.'); break;
       case 'togglepw':
         var pw = document.getElementById('l-pw');
         var show = pw.type === 'password';
@@ -1351,14 +1292,17 @@ async function doGoogleAuth() {
 } else if (window.location.hash && window.location.hash.includes('access_token')) {
   S.screen = 'oauth_loading';
 } else {
-      var savedUser = H.loadSession();
-      if (savedUser && !H.signInBlocker(savedUser)) {
-        S.me = savedUser;
-        var savedScr = null;
-        try { savedScr = window.sessionStorage.getItem('hope_erp_screen'); } catch (e) {}
-        S.screen = savedScr || 'dashboard';
-      }
+    var savedUser = H.loadSession();
+    if (savedUser && !H.signInBlocker(savedUser)) {
+      S.me = savedUser;
+      S.screen = 'dashboard';
+    } else {
+      /* signed out: a refresh stays on the login / register screen */
+      var rememberedScreen = null;
+      try { rememberedScreen = window.sessionStorage.getItem('hope_erp_screen_v1'); } catch (e) {}
+      if (rememberedScreen === 'login' || rememberedScreen === 'register') S.screen = rememberedScreen;
     }
+  }
 
   // Initial render & Supabase sync
   render();
@@ -1377,15 +1321,12 @@ async function doGoogleAuth() {
           if (freshUser && !H.signInBlocker(freshUser)) {
             S.me = freshUser;
             H.saveSession(freshUser);
-            var savedScr2 = null;
-            try { savedScr2 = window.sessionStorage.getItem('hope_erp_screen'); } catch (e) {}
-            if (S.screen === 'oauth_loading' || S.screen === 'dashboard') {
-              S.screen = savedScr2 || 'dashboard';
+            if (S.screen === 'landing' || S.screen === 'login') {
+              S.screen = 'dashboard';
             }
           } else if (freshUser && H.signInBlocker(freshUser)) {
             S.me = null;
             H.saveSession(null);
-            try { window.sessionStorage.removeItem('hope_erp_screen'); } catch (e) {}
             await db.auth.signOut();
             S.screen = 'login';
           }
@@ -1401,12 +1342,13 @@ async function doGoogleAuth() {
       } else {
         S.me = null;
         H.saveSession(null);
-        try { window.sessionStorage.removeItem('hope_erp_screen'); } catch (e) {}
         S.screen = 'login';
       }
     }
 
     render();
+    H.appReady = true;
+    document.dispatchEvent(new CustomEvent('hope:ready'));
   })();
 })(window);
 
@@ -1420,19 +1362,10 @@ async function doGoogleAuth() {
   if (!H) { console.warn('Sprint 2 module needs window.HopeERP'); return; }
   var db = window.supabaseClient, esc = H.esc, S = null;
 
-/* Capture the app state each time the app renders a signed-in screen */
-  var origDash = H.views.dashboard, origUsers = H.views.users, origAudit = H.views.audit;
+  /* Capture the app state each time the app renders a signed-in screen */
+  var origDash = H.views.dashboard, origUsers = H.views.users;
   H.views.dashboard = function (s) { S = s; return origDash(s); };
   H.views.users = function (s) { S = s; return origUsers(s); };
-  if (origAudit) H.views.audit = function (s) { S = s; return origAudit(s); };
-
-  document.addEventListener('click', function (e) {
-    var btn = e.target && e.target.closest('[data-go]');
-    var dest = btn && btn.getAttribute('data-go');
-    if (dest && ['dashboard', 'users', 'audit', 'customers', 'products', 'hr', 'sales', 'reports'].indexOf(dest) !== -1) {
-      try { window.sessionStorage.setItem('hope_erp_screen', dest); } catch (err) {}
-    }
-  }, true);
 
   /* --- constants --- */
   var PER = 10;
@@ -4151,4 +4084,109 @@ function roleHeaderBadge() {
   /* restore the saved level on load */
   var saved = readSaved();
   if (saved !== DEFAULT) { level = DEFAULT; apply(saved); }
+})(window, document);
+
+/* ==========================================================================
+   REMEMBER THE CURRENT PAGE ON REFRESH
+   Remembers which sidebar page is open (Dashboard, Customers, Products, Human
+   Resources, Sales, Reports, Audit Log, User Management...) and how far the page
+   is scrolled, then re-opens it after the page reloads. Stored per browser tab
+   (sessionStorage) for the signed-in user, and cleared when you sign out.
+   Open dialogs, typed text and search filters are not restored.
+   ========================================================================== */
+(function (window, document) {
+  'use strict';
+
+  var H = window.HopeERP;
+  if (!H) return;
+  var KEY = 'hope_erp_page_v1';
+
+  function read() {
+    try { return JSON.parse(window.sessionStorage.getItem(KEY) || 'null'); } catch (e) { return null; }
+  }
+  function write(rec) {
+    try {
+      if (rec) window.sessionStorage.setItem(KEY, JSON.stringify(rec));
+      else window.sessionStorage.removeItem(KEY);
+    } catch (e) {}
+  }
+  function currentUserId() {
+    var u = H.loadSession && H.loadSession();
+    return u ? u.id : null;
+  }
+  function q(v) { return String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"'); }
+
+  /* selector that finds the same sidebar button again after a reload */
+  function selectorFor(btn) {
+    var s4 = btn.getAttribute('data-s4-nav');
+    if (s4) return '.side .nav[data-s4-nav="' + q(s4) + '"]';
+    var act = btn.getAttribute('data-act'), arg = btn.getAttribute('data-arg');
+    if (!act) return null;
+    return '.side .nav[data-act="' + q(act) + '"]' + (arg !== null ? '[data-arg="' + q(arg) + '"]' : '');
+  }
+
+  var restoring = false;
+
+  /* remember the page whenever a sidebar button is clicked (window capture runs before
+     the modules' own handlers, which may stop the event) */
+  window.addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('.side .nav');
+    if (!btn || e.__hopeRestore) return;   /* ignore the click we send ourselves while restoring */
+    var uid = currentUserId(), sel = selectorFor(btn);
+    if (uid === null || !sel) return;
+    write({ uid: uid, sel: sel, y: 0 });
+  }, true);
+
+  /* remember the scroll position */
+  var scrollTimer = null;
+  function saveScroll() {
+    var rec = read();
+    if (!rec || restoring) return;
+    rec.y = Math.round(window.pageYOffset || 0);
+    write(rec);
+  }
+  window.addEventListener('scroll', function () {
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(saveScroll, 150);
+  }, { passive: true });
+  window.addEventListener('pagehide', saveScroll);
+
+  function restoreScroll(y) {
+    if (!y) { restoring = false; return; }
+    var tries = 0;
+    (function tick() {
+      var max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      window.scrollTo(0, Math.min(y, max));
+      if ((max >= y && Math.abs((window.pageYOffset || 0) - y) < 2) || ++tries > 25) { restoring = false; return; }
+      setTimeout(tick, 120);
+    })();
+  }
+
+  function restore() {
+    var rec = read();
+    if (!rec || rec.uid !== currentUserId()) { restoring = false; return; }
+    restoring = true;
+    var tries = 0;
+    (function find() {
+      var btn = document.querySelector(rec.sel);
+      if (btn) {
+        if (!btn.classList.contains('on')) {
+          var ev = new MouseEvent('click', { bubbles: true, cancelable: true, view: window });
+          ev.__hopeRestore = true;
+          btn.dispatchEvent(ev);
+        }
+        setTimeout(function () { restoreScroll(rec.y); }, 150);
+      } else if (++tries < 30) {
+        setTimeout(find, 150);          /* e.g. the Audit Log button is added a moment after load */
+      } else {
+        restoring = false;
+      }
+    })();
+  }
+
+  function start() {
+    if (document.querySelector('.side .nav')) restore();
+  }
+  if (H.appReady) start();
+  else document.addEventListener('hope:ready', start, { once: true });
 })(window, document);
