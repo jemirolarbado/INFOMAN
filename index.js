@@ -972,7 +972,9 @@ async function doGoogleAuth() {
   if (existing.data && existing.data.status === 'Active') {
     S.me = existing.data;
     window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
-    go('dashboard');
+    var savedOAuthScr = null;
+      try { savedOAuthScr = window.sessionStorage.getItem('hope_erp_screen'); } catch (e) {}
+      go(savedOAuthScr || 'dashboard');
     return true;
   }
 
@@ -1418,10 +1420,11 @@ async function doGoogleAuth() {
   if (!H) { console.warn('Sprint 2 module needs window.HopeERP'); return; }
   var db = window.supabaseClient, esc = H.esc, S = null;
 
-  /* Capture the app state each time the app renders a signed-in screen */
-  var origDash = H.views.dashboard, origUsers = H.views.users;
+/* Capture the app state each time the app renders a signed-in screen */
+  var origDash = H.views.dashboard, origUsers = H.views.users, origAudit = H.views.audit;
   H.views.dashboard = function (s) { S = s; return origDash(s); };
   H.views.users = function (s) { S = s; return origUsers(s); };
+  if (origAudit) H.views.audit = function (s) { S = s; return origAudit(s); };
 
   /* --- constants --- */
   var PER = 10;
