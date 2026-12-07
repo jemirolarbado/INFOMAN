@@ -4430,6 +4430,8 @@ function roleHeaderBadge() {
   var LOCKOUT_MS = 30 * 1000; // 30 seconds
   var KEY = 'hope_erp_login_lockout_v1';
   var timer = null;
+  var isUpdating = false;
+  var pendingSubmit = false;
 
   function load() {
     try { return JSON.parse(window.localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; }
@@ -4450,24 +4452,35 @@ function roleHeaderBadge() {
   }
   function showMsg(errEl, text) {
     if (!errEl) return;
+    isUpdating = true;
     errEl.textContent = text;
     errEl.hidden = !text;
+    isUpdating = false;
+  }
+  function setLockedUI(els, locked) {
+    isUpdating = true;
+    if (els.btnEl) els.btnEl.disabled = locked;
+    if (els.pwEl) els.pwEl.disabled = locked;
+    isUpdating = false;
   }
   function startCountdown(email) {
-    clearInterval(timer);
+    if (timer) clearInterval(timer);
     var tick = function () {
       var els = getEls();
-      if (!els.emailEl) { clearInterval(timer); return; }
+      if (!els.emailEl) {
+        clearInterval(timer);
+        timer = null;
+        return;
+      }
       var rec = load()[norm(email)];
       var left = rec && rec.lockedUntil ? Math.ceil((rec.lockedUntil - Date.now()) / 1000) : 0;
       if (left > 0) {
-        if (els.btnEl) els.btnEl.disabled = true;
-        if (els.pwEl) els.pwEl.disabled = true;
+        setLockedUI(els, true);
         showMsg(els.errEl, 'Too many failed attempts. Try again in ' + left + 's.');
       } else {
         clearInterval(timer);
-        if (els.btnEl) els.btnEl.disabled = false;
-        if (els.pwEl) els.pwEl.disabled = false;
+        timer = null;
+        setLockedUI(els, false);
         showMsg(els.errEl, '');
         var all = load();
         delete all[norm(email)];
@@ -4478,7 +4491,7 @@ function roleHeaderBadge() {
     timer = setInterval(tick, 1000);
   }
 
-  // 1. Block submit if currently locked out
+  // 1. Check lockout on submit & mark that a login attempt was just submitted
   document.addEventListener('submit', function (e) {
     var els = getEls();
     if (!els.form || e.target !== els.form) return;
@@ -4487,32 +4500,39 @@ function roleHeaderBadge() {
     if (rec && rec.lockedUntil && Date.now() < rec.lockedUntil) {
       e.preventDefault();
       e.stopImmediatePropagation();
-      startCountdown(email);
+      if (!timer) startCountdown(email);
+      return;
     }
+    pendingSubmit = true;
   }, true);
 
-  // 2. Watch #form-error for failed sign-in messages & clear counter on login success
+  // 2. React once when #form-error updates after a submitted login attempt
   var observer = new MutationObserver(function () {
+    if (isUpdating) return;
     var els = getEls();
-    // User signed in (#l-email disappeared) -> reset lockout records
+
+    // User signed in (#l-email disappeared) -> reset lockout state
     if (!els.emailEl) {
-      clearInterval(timer);
+      if (timer) { clearInterval(timer); timer = null; }
+      pendingSubmit = false;
       save({});
       return;
     }
-    // Check if an active lockout applies when login view renders
+
+    // Re-apply active countdown if login view re-rendered while locked
     var email = els.emailEl.value;
     var rec0 = load()[norm(email)];
     if (rec0 && rec0.lockedUntil && Date.now() < rec0.lockedUntil) {
-      startCountdown(email);
+      pendingSubmit = false;
+      if (!timer) startCountdown(email);
       return;
     }
-    // Detect new error shown in #form-error after a failed login submit
-    if (els.errEl && !els.errEl.hidden && els.errEl.textContent && !els.errEl.dataset.guardHandled) {
+
+    // Count failure ONLY once per submitted attempt when #form-error shows an error
+    if (pendingSubmit && els.errEl && !els.errEl.hidden && els.errEl.textContent) {
       var rawMsg = els.errEl.textContent.trim();
-      if (/too many failed|attempt.*remaining/i.test(rawMsg)) return;
-      els.errEl.dataset.guardHandled = '1';
-      setTimeout(function () { if (els.errEl) delete els.errEl.dataset.guardHandled; }, 300);
+      if (!rawMsg || /too many failed|attempt.*remaining/i.test(rawMsg)) return;
+      pendingSubmit = false;
 
       var all = load();
       var k = norm(email);
