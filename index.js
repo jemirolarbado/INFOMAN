@@ -667,6 +667,8 @@
 
   function deny() { toast('You do not have permission for that action.'); }
 
+  H.currentUserId = function () { return S && S.me ? S.me.id : null; };
+
   function render() {
     var V = H.views, html;
     if ((S.screen === 'dashboard' || S.screen === 'users') && !S.me) S.screen = 'login';
@@ -1312,7 +1314,11 @@ async function doGoogleAuth() {
     S.users = users;
 
     if (db && !S.isPasswordUpdate) {
-      if (await handleOAuthSession()) return;
+      if (await handleOAuthSession()) {
+        H.appReady = true;
+        document.dispatchEvent(new CustomEvent('hope:ready'));
+        return;
+      }
       try {
         var sessRes = await db.auth.getSession();
         if (sessRes.data && sessRes.data.session && sessRes.data.session.user) {
@@ -4111,6 +4117,7 @@ function roleHeaderBadge() {
     } catch (e) {}
   }
   function currentUserId() {
+    if (H.currentUserId) return H.currentUserId();
     var u = H.loadSession && H.loadSession();
     return u ? u.id : null;
   }
