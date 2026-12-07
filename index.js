@@ -286,14 +286,14 @@
       '<p>Create an account in under a minute. Verify your email with a 6-digit code, then an Admin approves it.</p>' +
       '<ul class="auth-list"><li>' + TICK + 'Starts with User access</li><li>' + TICK + 'Verify via 6-digit Gmail OTP</li><li>' + TICK + 'An Admin approves new accounts</li></ul>';
 
-    if (S.verifyOtp) {
+   if (S.verifyOtp) {
       var otpCard = '<form class="auth-card" data-form="verify_otp" novalidate>' +
         '<div><h2>Verify your email</h2><div class="sub">We sent a confirmation email with a 6-digit OTP code to <b>' + H.esc(S.verifyOtp.email) + '</b>.</div></div>' +
         '<div class="msg msg-note">Check your Gmail inbox and enter the 6-digit OTP below to send your registration to Admin/CEO for approval.</div>' +
         '<div class="field"><label for="r-otp">6-digit OTP Code</label><input class="input" id="r-otp" type="text" inputmode="numeric" maxlength="6" placeholder="123456" required></div>' +
         '<div class="msg msg-err" id="form-error" role="alert" hidden></div>' +
         '<button type="submit" class="btn btn-primary btn-block">Verify OTP & Submit Registration</button>' +
-        '<div class="center-txt">Didn\'t receive the email? <button type="button" class="link" data-act="resend-otp">Resend OTP</button> · <button type="button" class="link" data-act="go" data-arg="register">Change email</button></div>' +
+        '<div class="center-txt">Didn\'t receive the email? <button type="button" class="link" data-act="resend-otp">Resend OTP</button> · <button type="button" class="link" data-act="go" data-arg="landing">Back to landing page</button></div>' +
       '</form>';
       return authShell(left, otpCard);
     }
@@ -804,13 +804,52 @@ function go(to) {
     go('dashboard');
   }
 
-  async function doRegister() {
+  function validateEmail(raw) {
+  var email = (raw || '').trim().toLowerCase();
+  if (!email) return 'Please enter your email address.';
+
+  // 1. Strict structure check: user@domain.tld (TLD must be 2–10 letters, no spaces/double dots)
+  var strictPattern = /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,10}$/;
+  if (!strictPattern.test(email)) {
+    return 'Please enter a valid email address (e.g., name@gmail.com).';
+  }
+
+  // 2. Catch common provider & TLD typos before sending an OTP into the void
+  var domain = email.split('@')[1];
+  var typoSuggestions = {
+    'gmailc.om': 'gmail.com',
+    'gmai.lcom': 'gmail.com',
+    'gmial.com': 'gmail.com',
+    'gmal.com': 'gmail.com',
+    'gamil.com': 'gmail.com',
+    'gnail.com': 'gmail.com',
+    'gmail.co': 'gmail.com',
+    'gmail.cm': 'gmail.com',
+    'gmail.con': 'gmail.com',
+    'yaho.com': 'yahoo.com',
+    'yahoo.co': 'yahoo.com',
+    'yahoo.con': 'yahoo.com',
+    'hotmial.com': 'hotmail.com',
+    'hotmail.con': 'hotmail.com',
+    'outlok.com': 'outlook.com',
+    'outlook.con': 'outlook.com'
+  };
+
+  if (typoSuggestions[domain]) {
+    return 'Did you mean ' + email.split('@')[0] + '@' + typoSuggestions[domain] + '? Please fix the email typo.';
+  }
+
+  return null; // Valid email!
+}
+
+async function doRegister() {
     var first = val('r-first'), last = val('r-last'), email = val('r-email').toLowerCase();
     var pw = document.getElementById('r-pw') ? document.getElementById('r-pw').value : '';
     var repw = document.getElementById('r-repw') ? document.getElementById('r-repw').value : '';
 
     if (!first || !last) return formError('Enter your first and last name.');
-    if (!EMAIL_RE.test(email)) return formError('Enter a valid email address.');
+    var emailErr = validateEmail(email);
+    if (emailErr) return formError(emailErr);
     if (!pw || pw.length < 6) return formError('Password must be at least 6 characters.');
     if (pw !== repw) return formError('Passwords do not match.');
     if (!db) return formError('Unable to connect to Supabase. Please try again.');
