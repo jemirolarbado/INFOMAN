@@ -1,0 +1,26 @@
+# Sprint 3 — Velocity Update & Sprint 4 Risk Register (S3-SM-04)
+**Project:** INFOMAN  
+**Role:** Scrum Master  
+**Sprint:** Sprint 3  
+**Status:** Completed  
+
+---
+
+## 1. Sprint 3 Velocity Summary
+- **Planned Sprint 3 Scope:** Sprint governance (`S3-SM-01` to `S3-SM-05`), HR/Employee database layer (`S3-DBA-01` to `S3-DBA-06`), UI/UX usability reviews (`S3-UIX`), core HR/Employee CRUD & job history features (`S3-DEV-01` to `S3-DEV-08`), and QA test cases (`S3-TST-01`+).
+- **Completed / Merged Highlights:**
+  - All 6 DB Admin tasks (`S3-DBA-01` to `S3-DBA-06`, including `#122`) merged ahead of schedule.
+  - UI/UX usability review (`#154`) and Scrum Master tracking (`#53`, `#210`, `#211`) merged cleanly.
+  - Remaining Developer/Tester items tracked with clear handoff criteria into Sprint 4.
+- **Velocity Takeaway:** Front-loading database schema, views, and validation rules accelerated backend readiness and improved PR traceability across the team.
+
+---
+
+## 2. Sprint 4 Risk Register (Sales Module Transition)
+
+| Risk ID | Risk Description | Likelihood | Impact | Mitigation Plan | Owner |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **RSK-S4-01** | **Auto-Numbered Sales Transaction Collisions (`S4-DEV-01`):** Concurrent creation of New Sale headers could cause duplicate or skipped transaction numbers | Medium | High | Enforce database-level sequence/transaction locking and validate unique sale numbers before header commit | DB Admin / Developer |
+| **RSK-S4-02** | **Line-Item Price & Stock Mismatch (`S4-DEV-02`):** Editing or deleting sale line items might leave subtotal calculations or product stock counts out of sync | Medium | High | Recalculate header totals atomically on line-item add/edit/delete and wrap stock adjustments in SQL transactions | Developer |
+| **RSK-S4-03** | **Unfinished Sprint 3 HR/Job History Edge Cases:** Late QA findings on `S3-DEV-06`–`S3-DEV-08` (`View Job History` right / promotion dates) spilling into Sprint 4 | Low | Medium | Triage any remaining `S3-TST` bugs at Sprint 4 kickoff (`S4-SM-02`) before starting lower-priority Sales features | Scrum Master / Tester |
+| **RSK-S4-04** | **Compressed Late-Semester Schedule:** Overlapping project deadlines across team members reducing PR review turnaround | Medium | Medium | Enforce small, single-task PRs mapped directly to `S4-*` IDs and log PR links immediately upon merge | Scrum Master / All |
