@@ -1,0 +1,37 @@
+# Sprint 3 — Review & Retrospective Report (S3-SM-05)
+**Project:** INFOMAN  
+**Role:** Scrum Master  
+**Sprint:** Sprint 3  
+**Status:** Completed  
+
+---
+
+## 1. Sprint 3 Review (What Was Delivered)
+- **Scrum Master & Governance (`S3-SM-01` to `S3-SM-05`):**
+  - Initialized Sprint 3 planning notes and project board (`S3-SM-01`, `#53`)
+  - Audited and re-prioritized Sprint 2 carryover (`S3-SM-02`, `#210`)
+  - Completed mid-sprint check and impediment log (`S3-SM-03`, `#211`)
+  - Updated Sprint 3 velocity and drafted the Sprint 4 risk register (`S3-SM-04`)
+  - Finalized Sprint 3 review and retrospective report (`S3-SM-05`)
+- **Database Administration (`S3-DBA-01` to `S3-DBA-06`):**
+  - Delivered employee current job/department views (`#122`), duplicate effective-date validation on job history, `app_user` `empno` linking, child-record delete checks, HR demo seed data, and indexes/backup-restore scripts.
+- **UI/UX & Core HR/Employee Module (`S3-UIX` / `S3-DEV` / `S3-TST`):**
+  - Completed screen usability review (`#154`) and progressed Department/Job CRUD, Employee search/filter/soft-delete forms, job history promotion/transfer timelines, and role-based `View Job History` visibility controls.
+
+---
+
+## 2. Sprint 3 Retrospective
+
+### What Went Well
+- Merging all `S3-DBA` tasks early eliminated database blockers for front-end and application development.
+- PR link synchronization in the `Task Plan` sheet (`#53`, `#122`, `#154`, `#210`, `#211`) was much faster and cleaner than in Sprint 2.
+- Clear task ID tagging made sprint progress tracking straightforward.
+
+### What Could Be Improved
+- Closing out the final Developer/Tester tasks earlier in the sprint window to avoid end-of-sprint review clustering.
+- Ensuring every team member updates their `Task Plan` row status immediately when opening or merging a PR.
+
+### Action Items for Sprint 4
+1. Kick off Sprint 4 with immediate schema & transaction checks for the Sales module (`S4-DEV-01` auto-numbered transactions & line-item integrity).
+2. Keep daily async check-ins active so QA testing begins right as each `S4-DEV` PR merges.
+3. Maintain real-time PR link logging in the `Task Plan` sheet across all roles.
