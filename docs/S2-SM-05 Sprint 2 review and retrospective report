@@ -1,0 +1,31 @@
+# Sprint 2 — Review & Retrospective Report (S2-SM-05)
+**Project:** INFOMAN  
+**Role:** Scrum Master  
+**Sprint:** Sprint 2  
+**Status:** Completed  
+
+---
+
+## 1. Sprint 2 Review (What Was Delivered)
+- **Scrum Master & Sprint Governance (`S2-SM-01` to `S2-SM-05`):**
+  - Initialized Sprint 2 planning notes and project board (`S2-SM-01`)
+  - Followed up on Sprint 1 retrospective actions (`S2-SM-02`, `#100`)
+  - Logged mid-sprint progress and impediments (`S2-SM-03`)
+  - Tracked Sprint 2 velocity and burndown (`S2-SM-04`)
+  - Completed Sprint 2 review and retrospective report (`S2-SM-05`)
+- **UI/UX & Front-End Deliverables (`S2-UIX-02` to `S2-UIX-05` & Supporting Commits):**
+  - Completed wireframes, hi-fi mockups, empty/error/delete states, and usability reviews (`#65`–`#68`)
+  - Applied HTML formatting fixes and ongoing updates across `index.html`, `index.css`, and `index.js`
+
+---
+
+## 2. Sprint 2 Retrospective
+
+### What Went Well
+- Steady completion and merging of UI/UX and Scrum Master deliverables across the sprint.
+- Clearer visibility of sprint columns and task progression on the Sprint 2 GitHub board.
+- Strong collaboration when resolving minor formatting and tracking snags.
+
+### What Could Be Improved
+- Project board cards were not always ordered numerically by PR ID, taking extra time when locating earlier PR links.
+- Logging PR URLs into the `Task Plan` sheet
