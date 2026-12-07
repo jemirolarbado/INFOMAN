@@ -1282,7 +1282,18 @@ async function doGoogleAuth() {
       case 'overlay': if (e.target === el) closeModal(); break;
       case 'modall': setModule(arg, true); break;
       case 'modnone': setModule(arg, false); break;
-      case 'stub': toast(arg + ' is outside the pages built for this task.'); break;
+      case 'stub':
+        var stubMap = {
+          'Customers':       'customers',
+          'Products':        'products',
+          'Human Resources': 'hr',
+          'Sales':           'sales',
+          'Reports':         'reports'
+        };
+        if (stubMap[arg]) {
+          go(stubMap[arg]);
+        }
+        break;
       case 'togglepw':
         var pw = document.getElementById('l-pw');
         var show = pw.type === 'password';
