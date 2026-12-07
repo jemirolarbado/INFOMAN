@@ -4197,3 +4197,230 @@ function roleHeaderBadge() {
   if (H.appReady) start();
   else document.addEventListener('hope:ready', start, { once: true });
 })(window, document);
+
+
+/* ==========================================================================
+   REMEMBER FILTERS, TABS, SEARCH BOXES AND DROPDOWNS ON REFRESH
+   Works together with "REMEMBER THE CURRENT PAGE ON REFRESH" above.
+   - Remembers the buttons you click inside a page: Active / Inactive / All,
+     Employees / Jobs / Departments, Customers / Products tabs, Sales tabs,
+     page numbers, report pick, "Clear" buttons, Users filter...
+   - Remembers what you typed or picked in search boxes, dropdowns and date
+     fields (search, payment filter, report dates, audit log filters...).
+   - After a refresh it re-plays them in the same order, so the page looks
+     exactly like you left it.
+   - Also keeps the non-password text you typed on the Login / Register /
+     Reset screens, so a refresh does not wipe it.
+   Stored per browser tab (sessionStorage) and cleared when you sign out.
+   Text typed inside open pop-up dialogs (Add / Edit forms) is not restored.
+   ========================================================================== */
+(function (window, document) {
+  'use strict';
+
+  var H = window.HopeERP;
+  if (!H) return;
+
+  var KEY = 'hope_erp_ui_v1';          /* filters / tabs / fields per page  */
+  var DRAFT_KEY = 'hope_erp_draft_v1'; /* typed text on login / register    */
+  var PAGE_KEY = 'hope_erp_page_v1';   /* written by the module above       */
+  var MAX_OPS = 150;
+
+  /* buttons that change what a page shows (never Add / Edit / Delete) */
+  var CLICK_SEL = [
+    '[data-s2="tab"]', '[data-s2="pg"]', '[data-s2="clear"]',
+    '[data-hr="tab"]', '[data-hr="f"]', '[data-hr="clear"]',
+    '[data-s4="tab"]', '[data-s4="pg"]', '[data-s4="rep-pick"]', '[data-s4="run-rep"]',
+    '[data-s4="clear-sales"]', '[data-s4="clear-audit"]',
+    '[data-act="filter"]'
+  ].join(',');
+
+  /* search boxes, dropdowns and date fields that filter a page */
+  var VALUE_IDS = /^(s2-q|hr-q|s4-q|s4-pay|rf-from|rf-to|rf-topn|rf-emp|af-table|af-action|af-by|af-rec|af-from|af-to)$/;
+
+  /* text fields on the signed-out screens (passwords and codes are never saved) */
+  var DRAFT_IDS = /^(r-first|r-last|r-email|l-email|p-email)$/;
+
+  function jread(k) {
+    try { return JSON.parse(window.sessionStorage.getItem(k) || 'null'); } catch (e) { return null; }
+  }
+  function jwrite(k, v) {
+    try {
+      if (v) window.sessionStorage.setItem(k, JSON.stringify(v));
+      else window.sessionStorage.removeItem(k);
+    } catch (e) {}
+  }
+  function currentUserId() {
+    if (H.currentUserId) return H.currentUserId();
+    var u = H.loadSession && H.loadSession();
+    return u ? u.id : null;
+  }
+  function q(v) { return String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"'); }
+
+  /* which sidebar page is open (same key the page-remember module saved) */
+  function pageKey() {
+    var rec = jread(PAGE_KEY);
+    return rec && rec.sel ? rec.sel : 'home';
+  }
+
+  function getLog(create) {
+    var uid = currentUserId();
+    if (uid === null) return null;
+    var rec = jread(KEY);
+    if (!rec || rec.uid !== uid) {
+      if (!create) return null;
+      rec = { uid: uid, pages: {} };
+    }
+    return rec;
+  }
+  function opsFor(rec) { return rec.pages[pageKey()] || (rec.pages[pageKey()] = []); }
+
+  /* build a selector that finds the same button again after a reload */
+  function selectorFor(el) {
+    var out = '';
+    ['data-s2', 'data-hr', 'data-s4', 'data-act'].forEach(function (n) {
+      var v = el.getAttribute(n);
+      if (v !== null && !out) out = '[' + n + '="' + q(v) + '"]';
+    });
+    if (!out) return null;
+    var a = el.getAttribute('data-a'), arg = el.getAttribute('data-arg');
+    if (a !== null) out += '[data-a="' + q(a) + '"]';
+    if (arg !== null) out += '[data-arg="' + q(arg) + '"]';
+    return out;
+  }
+
+  /* ---- 1. record what the person does ---------------------------------- */
+
+  /* opening a page from the sidebar starts it fresh (Customers, Products and
+     Human Resources reset themselves when opened; the Sales pages keep theirs) */
+  window.addEventListener('click', function (e) {
+    var nav = e.target.closest && e.target.closest('.side .nav');
+    if (!nav || e.__hopeRestore || e.__hopeReplay) return;
+    if (nav.getAttribute('data-s4-nav') !== null) return;
+    var rec = getLog(false);
+    if (rec) { delete rec.pages[pageKey()]; jwrite(KEY, rec); }
+  }, true);
+
+  window.addEventListener('click', function (e) {
+    if (e.__hopeReplay || e.__hopeRestore) return;
+    var el = e.target.closest && e.target.closest(CLICK_SEL);
+    if (!el || el.disabled || el.closest('.overlay')) return;
+    var sel = selectorFor(el);
+    var rec = sel && getLog(true);
+    if (!rec) return;
+    var ops = opsFor(rec), last = ops[ops.length - 1];
+    var isPage = /"pg"/.test(sel);
+    if (!(last && last.t === 'c' && last.s === sel && !isPage)) ops.push({ t: 'c', s: sel });
+    if (ops.length > MAX_OPS) ops.splice(0, ops.length - MAX_OPS);
+    jwrite(KEY, rec);
+  }, true);
+
+  function recordValue(e) {
+    if (e.__hopeReplay) return;
+    var t = e.target;
+    if (!t || !t.id) return;
+
+    if (DRAFT_IDS.test(t.id)) {
+      var d = jread(DRAFT_KEY) || {};
+      if (t.value) d[t.id] = t.value; else delete d[t.id];
+      jwrite(DRAFT_KEY, d);
+      return;
+    }
+    if (!VALUE_IDS.test(t.id) || (t.closest && t.closest('.overlay'))) return;
+    var rec = getLog(true);
+    if (!rec) return;
+    var ops = opsFor(rec);
+    for (var i = ops.length - 1; i >= 0; i--) {
+      if (ops[i].t === 'v' && ops[i].id === t.id) ops.splice(i, 1);
+    }
+    ops.push({ t: 'v', id: t.id, v: t.value });
+    if (ops.length > MAX_OPS) ops.splice(0, ops.length - MAX_OPS);
+    jwrite(KEY, rec);
+  }
+  document.addEventListener('input', recordValue, true);
+  document.addEventListener('change', recordValue, true);
+
+  /* signing out forgets everything */
+  window.addEventListener('click', function (e) {
+    var out = e.target.closest && e.target.closest('[data-act="logout"]');
+    if (!out) return;
+    jwrite(KEY, null);
+    jwrite(DRAFT_KEY, null);
+  }, true);
+
+  /* ---- 2. put it all back after a refresh ------------------------------- */
+
+  function fire(el, type) {
+    var ev = document.createEvent('Event');
+    ev.initEvent(type, true, true);
+    ev.__hopeReplay = true;
+    el.dispatchEvent(ev);
+  }
+
+  function apply(op) {
+    if (op.t === 'c') {
+      var ev = new MouseEvent('click', { bubbles: true, cancelable: true, view: window });
+      ev.__hopeReplay = true;
+      document.querySelector(op.s).dispatchEvent(ev);
+    } else {
+      var el = document.getElementById(op.id);
+      el.value = op.v;
+      fire(el, 'input');
+      fire(el, 'change');
+    }
+  }
+
+  function play(ops, i, done) {
+    if (i >= ops.length) { done(); return; }
+    var op = ops[i], tries = 0, max = op.t === 'c' ? 25 : 8;
+    (function tick() {
+      var el = op.t === 'c' ? document.querySelector(op.s) : document.getElementById(op.id);
+      if (el && !el.disabled) {
+        try { apply(op); } catch (err) {}
+        setTimeout(function () { play(ops, i + 1, done); }, op.t === 'c' ? 220 : 420);
+      } else if (++tries < max) {
+        setTimeout(tick, 150);      /* the page may still be loading its data */
+      } else {
+        play(ops, i + 1, done);     /* button is gone (e.g. no longer allowed): skip it */
+      }
+    })();
+  }
+
+  function replay() {
+    var rec = getLog(false);
+    var ops = rec && rec.pages[pageKey()];
+    if (!ops || !ops.length) return;
+    var pageRec = jread(PAGE_KEY), y = pageRec && pageRec.y;
+    play(ops.slice(), 0, function () {
+      if (y) setTimeout(function () { window.scrollTo(0, y); }, 150);
+    });
+  }
+
+  function start() {
+    /* wait a moment so the sidebar page is re-opened first */
+    if (document.querySelector('.side .nav')) setTimeout(replay, 350);
+  }
+  if (H.appReady) start();
+  else document.addEventListener('hope:ready', start, { once: true });
+
+  /* ---- 3. keep typed text on the login / register / reset screens ------- */
+
+  var filled = typeof WeakSet === 'function' ? new WeakSet() : null;
+  function restoreDrafts() {
+    if (document.querySelector('.side')) { jwrite(DRAFT_KEY, null); return; }   /* signed in: nothing to keep */
+    var d = jread(DRAFT_KEY);
+    if (!d) return;
+    Object.keys(d).forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el || el.value || (filled && filled.has(el))) return;
+      el.value = d[id];
+      if (filled) filled.add(el);
+    });
+  }
+  var queued = false;
+  new MutationObserver(function () {
+    if (queued) return;
+    queued = true;
+    window.requestAnimationFrame(function () { queued = false; restoreDrafts(); });
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  restoreDrafts();
+})(window, document);
