@@ -3131,7 +3131,6 @@ function roleHeaderBadge() {
       '<div class="row"><button type="button" class="btn btn-outline" data-s4="print-rep">Print</button>' +
       '<button type="button" class="btn btn-primary" data-s4="pdf-rep">Save as PDF</button></div></div>' +
       '<div class="rep-filters">' + filterControls +
-      '<div class="field" style="flex:0 0 auto;"><button type="button" class="btn btn-primary" data-s4="run-rep">Run report</button></div>' +
       '</div></section>';
 
     var sheetHtml = V4.repRan ? buildReportSheet(V4.repId) : '';
