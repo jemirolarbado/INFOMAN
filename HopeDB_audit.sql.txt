@@ -1,6 +1,6 @@
 -- HOPE, INC. — COMPLETE MERGED DATABASE & SEED SCRIPT (SUPABASE / POSTGRESQL)
 -- Conceptualized by JEREMIAS C. ESPERANZA - NEU CCS - Information Management
--- 
+-- Includes: Migrations 001–007 + Seeds 010, 011, 020, 030 + Section 040 RLS/Grant Hardening
 
 -- ============================================================================
 -- 
