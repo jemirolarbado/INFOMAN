@@ -1,0 +1,34 @@
+# Sprint 3 — Mid-Sprint Check & Impediment Log (S3-SM-03)
+**Project:** INFOMAN  
+**Role:** Scrum Master  
+**Sprint:** Sprint 3  
+**Status:** Completed  
+
+---
+
+## 1. Mid-Sprint Progress Check
+- **Completed / Merged:**
+  - Sprint 3 planning notes and project board (`S3-SM-01`, `#53`)
+  - Sprint 2 carryover audit and priority triage (`S3-SM-02`)
+  - All Sprint 3 DB Admin deliverables (`S3-DBA-01` to `S3-DBA-06`, including `#122`): current job/department views, job history effective-date validation, `app_user` `empno` linking, child-record delete checks, HR demo data, and indexes/backup-restore scripts
+- **In Progress / Queued:**
+  - Sprint 3 Developer implementation (`S3-DEV-01` to `S3-DEV-08`): Department & Job CRUD, Employee list/search/filter, create/edit/soft-delete forms, job history promotion/transfer tracking, employee profile timeline, and `View Job History` permission restrictions
+  - Sprint 3 Tester preparation (`S3-TST-01`+) and Scrum Master governance (`S3-SM-03` to `S3-SM-05`)
+- **Alignment Check:** Database views, validation rules, and demo data are merged ahead of UI/application integration, unblocking Developer and QA workflows for the second half of Sprint 3.
+
+---
+
+## 2. Impediment Log
+
+| ID | Impediment / Blocker | Impact | Mitigation / Action Taken | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **IMP-S3-01** | Developer CRUD and job history features (`S3-DEV-01` to `S3-DEV-08`) depended on finalized DB views, delete constraints, and demo seed data | Risk of schema mismatch or rework if UI forms were built before DB rules were locked | Prioritized and merged all `S3-DBA-01` to `S3-DBA-06` tasks first (`#122`+) to give developers a stable backend baseline | **Resolved** |
+| **IMP-S3-02** | Complex business rules around duplicate effective dates (`S3-DBA-02`) and role-based salary/job history visibility (`S3-DEV-08`) | Potential edge-case bugs during promotion/transfer edits or unauthorized profile views | Documented validation constraints in DB layer and mapped `View Job History` right checks to `app_user` `empno` links | **Resolved** |
+| **IMP-S3-03** | Concurrent academic coursework and compressed evening development windows | Narrower testing window for `S3-TST` cases once `S3-DEV` PRs land | Prepared test case templates (`S3-TST-01`+) early so QA verification can execute immediately as each `S3-DEV` PR merges | **Mitigated** |
+
+---
+
+## 3. Next Steps Before Sprint 3 Close
+1. Complete and merge `S3-DEV-01` through `S3-DEV-08` and execute corresponding `S3-TST` test cases.
+2. Update Sprint 3 velocity and draft the Sprint 4 risk register (`S3-SM-04`).
+3. Finalize the Sprint 3 review and retrospective report (`S3-SM-05`).
