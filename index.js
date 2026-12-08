@@ -292,7 +292,7 @@
         '<div class="field"><label for="r-otp">6-digit OTP Code</label><input class="input" id="r-otp" type="text" inputmode="numeric" maxlength="6" placeholder="123456" required></div>' +
         '<div class="msg msg-err" id="form-error" role="alert" hidden></div>' +
         '<button type="submit" class="btn btn-primary btn-block">Verify OTP & Submit Registration</button>' +
-        '<div class="center-txt">Didn\'t receive the email? <button type="button" class="link" data-act="resend-otp">Resend OTP</button> · <button type="button" class="link" data-act="go" data-arg="register">Change email</button></div>' +
+        '<div class="center-txt">Didn\'t receive the email? <button type="button" class="link" data-act="resend-otp">Resend OTP</button> · <button type="button" class="link" data-act="go" data-arg="register">Back to landing Page</button></div>' +
       '</form>';
       return authShell(left, otpCard);
     }
@@ -331,7 +331,7 @@
     '<div class="msg msg-err" id="form-error" role="alert" hidden></div>' +
     '<button type="submit" class="btn btn-primary btn-block">Sign in</button>' +
      '<div class="divider">or</div>' + googleBtn() +
-     '<div class="center-txt">New here? <button type="button" class="link" data-act="go" data-arg="register">Create an account</button></div>' +
+     '<div class="center-txt">New here? <button type="button" class="link" data-act="go" data-arg="landing"">Create an account</button></div>' +
    '</form>';
    return authShell(left, card);
  }
@@ -1253,14 +1253,14 @@ async function doGoogleAuth() {
   }
 
   document.addEventListener('click', function (e) {
-    var el = e.target.closest('[data-act]');
-    if (!el) return;
-    var act = el.getAttribute('data-act');
-    var arg = el.getAttribute('data-arg');
-    var id = parseInt(arg, 10);
+  var el = e.target.closest('[data-act]');
+  if (!el) return;
 
-   switch (act) {
-      case 'go': go(arg); break;
+  var act = el.getAttribute('data-act');
+  var arg = el.getAttribute('data-arg');
+
+  switch (act) {
+    case 'go': go(arg); break;
       case 'google-auth': doGoogleAuth(); break;
       case 'resend-otp': resendOtp(); break;
       case 'logout':
