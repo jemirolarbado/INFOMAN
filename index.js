@@ -268,8 +268,7 @@
         moduleCard('mc-white', 'products', 'Products', 'Catalog with price history over time.') +
         moduleCard('mc-ink', 'hr', 'Human Resources', 'Employees, jobs, departments, history.') +
         moduleCard('mc-coral', 'sales', 'Sales', 'Orders with line items and totals.') +
-      '</section></main>' +
-      '<footer class="page-foot">Hope, Inc. ERP Information Management project prototype</footer>';
+      '</section></main>';
   }
 
   function authShell(left, card) {
@@ -318,13 +317,8 @@
 
   function login(S) {
   var left = '<h1 id="focus" tabindex="-1">Welcome back.</h1>' +
-   '<p>Sign in to see the modules your role allows. The menu adapts to who you are.</p>' +
-   '<div class="role-cards">' +
-     '<div><b>Superadmin</b><span>Full menu, including System Settings</span></div>' +
-     '<div><b>Admin</b><span>All modules and user rights</span></div>' +
-     '<div><b>User</b><span>Only the modules granted to you</span></div>' +
-   '</div>';
-
+    '<p>Good to see you again. Sign in to access your workspace, manage daily operations, and keep every department aligned in one place.</p>';
+   
   var card = '<form class="auth-card" data-form="login" novalidate>' +
     '<div><h2>Sign in</h2><div class="sub">Use your Hope, Inc. ERP account.</div></div>' +
     flash(S) +
