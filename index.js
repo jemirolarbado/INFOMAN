@@ -4397,19 +4397,37 @@ function roleHeaderBadge() {
     if (rec) { delete rec.pages[pageKey()]; jwrite(KEY, rec); }
   }, true);
 
-  window.addEventListener('click', function (e) {
-    if (e.__hopeReplay || e.__hopeRestore) return;
-    var el = e.target.closest && e.target.closest(CLICK_SEL);
-    if (!el || el.disabled || el.closest('.overlay')) return;
-    var sel = selectorFor(el);
-    var rec = sel && getLog(true);
-    if (!rec) return;
-    var ops = opsFor(rec), last = ops[ops.length - 1];
-    var isPage = /"pg"/.test(sel);
-    if (!(last && last.t === 'c' && last.s === sel && !isPage)) ops.push({ t: 'c', s: sel });
-    if (ops.length > MAX_OPS) ops.splice(0, ops.length - MAX_OPS);
-    jwrite(KEY, rec);
-  }, true);
+window.addEventListener('click', function (e) {
+  if (e.__hopeReplay || e.__hopeRestore) return;
+
+  var el = e.target.closest && e.target.closest(CLICK_SEL);
+  if (!el || el.disabled || el.closest('.overlay')) return;
+
+  var sel = selectorFor(el);
+  var rec = sel && getLog(true);
+  if (!rec) return;
+
+  var ops = opsFor(rec);
+
+  // Identify the specific control group.
+  var group = sel.match(/^\[([^\]]+)\]/);
+
+  if (group) {
+    for (var i = ops.length - 1; i >= 0; i--) {
+      if (ops[i].t === 'c' && ops[i].s.indexOf(group[0]) === 0) {
+        ops.splice(i, 1);
+      }
+    }
+  }
+
+  ops.push({ t: 'c', s: sel });
+
+  if (ops.length > MAX_OPS) {
+    ops.splice(0, ops.length - MAX_OPS);
+  }
+
+  jwrite(KEY, rec);
+}, true);
 
   function recordValue(e) {
     if (e.__hopeReplay) return;
