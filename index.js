@@ -292,7 +292,7 @@
         '<div class="field"><label for="r-otp">6-digit OTP Code</label><input class="input" id="r-otp" type="text" inputmode="numeric" maxlength="6" placeholder="123456" required></div>' +
         '<div class="msg msg-err" id="form-error" role="alert" hidden></div>' +
         '<button type="submit" class="btn btn-primary btn-block">Verify OTP & Submit Registration</button>' +
-        '<div class="center-txt">Didn\'t receive the email? <button type="button" class="link" data-act="resend-otp">Resend OTP</button> · <button type="button" class="link" data-act="go" data-arg="register">Back to landing Page</button></div>' +
+        '<div class="center-txt">Didn\'t receive the email? <button type="button" class="link" data-act="resend-otp">Resend OTP</button> · <button type="button" class="link" data-act="go" data-arg="landing">Back to landing page</button></div>' +
       '</form>';
       return authShell(left, otpCard);
     }
