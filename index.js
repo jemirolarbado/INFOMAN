@@ -331,7 +331,7 @@
     '<div class="msg msg-err" id="form-error" role="alert" hidden></div>' +
     '<button type="submit" class="btn btn-primary btn-block">Sign in</button>' +
      '<div class="divider">or</div>' + googleBtn() +
-     '<div class="center-txt">New here? <button type="button" class="link" data-act="go" data-arg="landing"">Create an account</button></div>' +
+     '<div class="center-txt">New here? <button type="button" class="link" data-act="go" data-arg="register"">Create an account</button></div>' +
    '</form>';
    return authShell(left, card);
  }
