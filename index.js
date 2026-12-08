@@ -382,7 +382,7 @@
     return '<button type="button" class="nav' + (on ? ' on' : '') + '" data-act="' + act + '" data-arg="' + esc(arg) + '"' + (on ? ' aria-current="page"' : '') + '>' + ic(icon) + '<span>' + esc(label) + '</span></button>';
   }
 
-  function sidebar(S, active) {
+ function sidebar(S, active) {
     var me = S.me, h = '<aside class="side" aria-label="Main menu">' +
       '<div class="side-brand">' + LOGO + '<span>Hope, Inc. ERP</span></div>' +
       '<div class="side-label">Modules</div>' +
@@ -395,7 +395,9 @@
     if (me.role !== 'User') {
       h += '<div class="side-label">Administration</div>' +
         navBtn('User Management', 'shield', active === 'users', 'go', 'users');
-      if (me.role === 'Superadmin') h += navBtn('System Settings', 'settings', false, 'stub', 'System Settings');
+      if (me.role === 'Superadmin') {
+        h += navBtn('System Settings', 'settings', active === 'settings', 'go', 'settings');
+      }
     } else {
       h += '<div class="side-label">Account</div>' + navBtn('My rights', 'shield', false, 'myrights', '');
     }
@@ -593,6 +595,54 @@
     }).join('');
   }
 
+  var SETTINGS_KEY = 'hope_erp_sys_settings_v1';
+
+  H.loadSystemSettings = function () {
+    var defaults = {
+      orgName: 'Hope, Inc. ERP',
+      defaultRole: 'User',
+      requireApproval: true,
+      allowGoogleSignIn: true,
+      sessionTimeoutMin: 60,
+      maintenanceMode: false
+    };
+    try {
+      var raw = window.localStorage.getItem(SETTINGS_KEY);
+      return raw ? Object.assign(defaults, JSON.parse(raw)) : defaults;
+    } catch (e) {
+      return defaults;
+    }
+  };
+
+  H.saveSystemSettings = function (cfg) {
+    try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(cfg)); } catch (e) {}
+  };
+
+  function settings(S) {
+    if (!S.me || S.me.role !== 'Superadmin') return dashboard(S);
+    var cfg = H.loadSystemSettings();
+    var inner = '' +
+      '<form class="s2-card" data-form="settings" novalidate>' +
+        '<div><h2>System Settings</h2><p class="s2-sub">Superadmin-only workspace configuration saved to this browser.</p></div>' +
+        '<div class="two-col">' +
+          '<div class="field"><label for="cfg-org">Workspace name</label><input class="input" id="cfg-org" value="' + esc(cfg.orgName) + '" required></div>' +
+          '<div class="field"><label for="cfg-timeout">Session timeout (minutes)</label><input class="input" id="cfg-timeout" type="number" min="5" max="1440" value="' + esc(cfg.sessionTimeoutMin) + '"></div>' +
+        '</div>' +
+        '<div class="field"><label for="cfg-role">Default role for new sign-ups</label>' +
+          '<select class="input" id="cfg-role">' +
+            '<option value="User"' + (cfg.defaultRole === 'User' ? ' selected' : '') + '>User</option>' +
+            '<option value="Admin"' + (cfg.defaultRole === 'Admin' ? ' selected' : '') + '>Admin</option>' +
+          '</select>' +
+        '</div>' +
+        '<div class="field"><label class="check-item"><input type="checkbox" id="cfg-approval"' + (cfg.requireApproval ? ' checked' : '') + '><span>Require Admin or Superadmin approval before new accounts can sign in</span></label></div>' +
+        '<div class="field"><label class="check-item"><input type="checkbox" id="cfg-google"' + (cfg.allowGoogleSignIn ? ' checked' : '') + '><span>Allow Continue with Google on sign-in and registration</span></label></div>' +
+        '<div class="field"><label class="check-item"><input type="checkbox" id="cfg-maint"' + (cfg.maintenanceMode ? ' checked' : '') + '><span>Enable maintenance notice banner for non-Superadmin sessions</span></label></div>' +
+        '<div class="msg msg-err" id="form-error" role="alert" hidden></div>' +
+        '<div class="row"><button type="submit" class="btn btn-primary">Save settings</button><button type="button" class="btn btn-outline" data-act="reset-settings">Reset defaults</button></div>' +
+      '</form>';
+    return shell(S, 'settings', 'System Settings', inner);
+  }
+
   H.views = {
     landing: landing,
     register: register,
@@ -600,6 +650,7 @@
     reset: reset,
     dashboard: dashboard,
     users: users,
+    settings: settings,
     modal: modal
   };
 
@@ -608,7 +659,7 @@
   var toastEl = document.getElementById('toast');
   var toastTimer = null;
 
- var S = {
+  var S = {
     screen: 'landing',
     me: null,
     users: H.loadUsersLocal(),
@@ -628,9 +679,11 @@
     login: 'Sign in · Hope, Inc. ERP',
     reset: 'Reset password · Hope, Inc. ERP',
     dashboard: 'Dashboard · Hope, Inc. ERP',
-    users: 'User Management · Hope, Inc. ERP'
+    users: 'User Management · Hope, Inc. ERP',
+    settings: 'System Settings · Hope, Inc. ERP'
   };
 
+  
   function persist() { H.saveUsersLocal(S.users); }
 
   function toast(msg, kind) {
@@ -663,9 +716,10 @@
 
   H.currentUserId = function () { return S && S.me ? S.me.id : null; };
 
-  function render() {
+ function render() {
     var V = H.views, html;
-    if ((S.screen === 'dashboard' || S.screen === 'users') && !S.me) S.screen = 'login';
+    if ((S.screen === 'dashboard' || S.screen === 'users' || S.screen === 'settings') && !S.me) S.screen = 'login';
+    if (S.screen === 'settings' && (!S.me || S.me.role !== 'Superadmin')) S.screen = 'dashboard';
     if (S.modal) {
       var t = H.byId(S.users, S.modal.id);
       var ok = S.modal.type === 'myrights' ? !!S.me
@@ -675,17 +729,18 @@
       if (!ok) S.modal = null;
     }
 
-   switch (S.screen) {
-    case 'register': html = V.register(S); break;
-    case 'login': html = V.login(S); break;
-    case 'reset': html = V.reset(S); break;
-    case 'oauth_loading':
-      html = '<div class="auth"><main class="auth-right" style="grid-column:1/-1"><div class="auth-card" style="text-align:center"><h2>Connecting your Google account...</h2><div class="sub">Sending 6-digit verification code to your email. Please wait.</div></div></main></div>';
-      break;
-    case 'dashboard': html = V.dashboard(S); break;
-    case 'users': html = V.users(S); break;
-    default: html = V.landing(S);
-  }
+    switch (S.screen) {
+      case 'register': html = V.register(S); break;
+      case 'login': html = V.login(S); break;
+      case 'reset': html = V.reset(S); break;
+      case 'oauth_loading':
+        html = '<div class="auth"><main class="auth-right" style="grid-column:1/-1"><div class="auth-card" style="text-align:center"><h2>Connecting your Google account...</h2><div class="sub">Sending 6-digit verification code to your email. Please wait.</div></div></main></div>';
+        break;
+      case 'dashboard': html = V.dashboard(S); break;
+      case 'users': html = V.users(S); break;
+      case 'settings': html = V.settings ? V.settings(S) : ''; break;
+      default: html = V.landing(S);
+    }
     appEl.innerHTML = html + V.modal(S);
     document.title = TITLES[S.screen] || TITLES.landing;
     if (S.modal && S.modal.type === 'rights') syncRights();
@@ -1243,8 +1298,43 @@ async function doGoogleAuth() {
         pw.type = show ? 'text' : 'password';
         el.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
         break;
+       case 'reset-settings':
+        if (!S.me || S.me.role !== 'Superadmin') { deny(); break; }
+        try { window.localStorage.removeItem('hope_erp_sys_settings_v1'); } catch (err) {}
+        addLog(H.fullName(S.me) + ' reset System Settings to defaults');
+        render();
+        toast('System settings reset to defaults.');
+        break;
     }
   });
+
+  
+    function saveSettings() {
+    if (!S.me || S.me.role !== 'Superadmin') return deny();
+    var orgName = val('cfg-org');
+    var timeout = parseInt(val('cfg-timeout'), 10);
+    var defaultRole = val('cfg-role');
+    var requireApproval = !!(document.getElementById('cfg-approval') && document.getElementById('cfg-approval').checked);
+    var allowGoogleSignIn = !!(document.getElementById('cfg-google') && document.getElementById('cfg-google').checked);
+    var maintenanceMode = !!(document.getElementById('cfg-maint') && document.getElementById('cfg-maint').checked);
+
+    if (!orgName) return formError('Enter a workspace name.');
+    if (isNaN(timeout) || timeout < 5 || timeout > 1440) {
+      return formError('Session timeout must be between 5 and 1440 minutes.');
+    }
+
+    H.saveSystemSettings({
+      orgName: orgName,
+      sessionTimeoutMin: timeout,
+      defaultRole: defaultRole === 'Admin' ? 'Admin' : 'User',
+      requireApproval: requireApproval,
+      allowGoogleSignIn: allowGoogleSignIn,
+      maintenanceMode: maintenanceMode
+    });
+    addLog(H.fullName(S.me) + ' updated System Settings');
+    render();
+    toast('System settings saved.');
+  }
 
   document.addEventListener('submit', function (e) {
     var form = e.target.closest('[data-form]');
@@ -1259,7 +1349,9 @@ async function doGoogleAuth() {
     else if (kind === 'update_password') doUpdatePassword();
     else if (kind === 'edit') saveEdit(id);
     else if (kind === 'rights') saveRights(id);
+    else if (kind === 'settings') saveSettings();
   });
+  
 
   document.addEventListener('change', function (e) {
     var t = e.target;
