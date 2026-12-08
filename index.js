@@ -4805,6 +4805,7 @@ function roleHeaderBadge() {
   var HR_KEY = 'hope_erp_hr_v1';
   var isPulling = false;
   var pushTimer = null;
+  var origSetItem = window.localStorage.setItem;
 
   function toBool(v) {
     return v === true || v === 'true' || v === 1;
@@ -4812,15 +4813,15 @@ function roleHeaderBadge() {
 
   async function pullHrFromSupabase() {
     var db = window.supabaseClient;
-    if (!db || isPulling) return;
+    if (!db || isPulling) return false;
     isPulling = true;
 
     try {
       var res = await Promise.all([
-        db.from('employee').select('*').order('empno', { ascending: true }),
-        db.from('job').select('*').order('jobcode', { ascending: true }),
-        db.from('department').select('*').order('deptcode', { ascending: true }),
-        db.from('jobhistory').select('*').order('effdate', { ascending: false })
+        db.from('employee').select('*'),
+        db.from('job').select('*'),
+        db.from('department').select('*'),
+        db.from('jobhistory').select('*')
       ]);
 
       var empRes = res[0], jobRes = res[1], deptRes = res[2], histRes = res[3];
@@ -4828,56 +4829,75 @@ function roleHeaderBadge() {
       try { cur = JSON.parse(window.localStorage.getItem(HR_KEY) || '{}') || {}; } catch (e) {}
 
       if (empRes && Array.isArray(empRes.data) && empRes.data.length > 0) {
-        cur.emps = empRes.data.map(function (e) {
-          var del = toBool(e.is_deleted) || toBool(e.del);
-          return Object.assign({}, e, {
-            sepdate: e.sepdate || '',
-            stamp: e.stamp || 'ADD system\n2026-10-12 09:00 AM',
-            is_deleted: del,
-            del: del
+        cur.emps = empRes.data
+          .slice()
+          .sort(function (a, b) { return String(a.empno).localeCompare(String(b.empno)); })
+          .map(function (e) {
+            var del = toBool(e.is_deleted) || toBool(e.del);
+            return Object.assign({}, e, {
+              sepdate: e.sepdate || '',
+              stamp: e.stamp || 'ADD system\n2026-10-12 09:00 AM',
+              is_deleted: del,
+              del: del
+            });
           });
-        });
       }
 
       if (jobRes && Array.isArray(jobRes.data) && jobRes.data.length > 0) {
-        cur.jobs = jobRes.data.map(function (j) {
-          var del = toBool(j.is_deleted) || toBool(j.del);
-          return Object.assign({}, j, {
-            stamp: j.stamp || 'ADD system\n2026-10-12 09:00 AM',
-            is_deleted: del,
-            del: del
+        cur.jobs = jobRes.data
+          .slice()
+          .sort(function (a, b) { return String(a.jobcode).localeCompare(String(b.jobcode)); })
+          .map(function (j) {
+            var del = toBool(j.is_deleted) || toBool(j.del);
+            return Object.assign({}, j, {
+              stamp: j.stamp || 'ADD system\n2026-10-12 09:00 AM',
+              is_deleted: del,
+              del: del
+            });
           });
-        });
       }
 
       if (deptRes && Array.isArray(deptRes.data) && deptRes.data.length > 0) {
-        cur.depts = deptRes.data.map(function (d) {
-          var del = toBool(d.is_deleted) || toBool(d.del);
-          return Object.assign({}, d, {
-            stamp: d.stamp || 'ADD system\n2026-10-12 09:00 AM',
-            is_deleted: del,
-            del: del
+        cur.depts = deptRes.data
+          .slice()
+          .sort(function (a, b) { return String(a.deptcode).localeCompare(String(b.deptcode)); })
+          .map(function (d) {
+            var del = toBool(d.is_deleted) || toBool(d.del);
+            return Object.assign({}, d, {
+              stamp: d.stamp || 'ADD system\n2026-10-12 09:00 AM',
+              is_deleted: del,
+              del: del
+            });
           });
-        });
       }
 
       if (histRes && Array.isArray(histRes.data)) {
-        cur.hist = histRes.data.map(function (h) {
-          var del = toBool(h.is_deleted) || toBool(h.del);
-          return Object.assign({}, h, {
-            stamp: h.stamp || 'ADD system\n2026-10-12 09:00 AM',
-            is_deleted: del,
-            del: del
+        cur.hist = histRes.data
+          .slice()
+          .sort(function (a, b) { return String(b.effdate || '').localeCompare(String(a.effdate || '')); })
+          .map(function (h) {
+            var del = toBool(h.is_deleted) || toBool(h.del);
+            return Object.assign({}, h, {
+              stamp: h.stamp || 'ADD system\n2026-10-12 09:00 AM',
+              is_deleted: del,
+              del: del
+            });
           });
-        });
       }
 
       origSetItem.call(window.localStorage, HR_KEY, JSON.stringify(cur));
       if (window.__HR_D && typeof window.__HR_D === 'object') {
         Object.assign(window.__HR_D, cur);
       }
+
+      var activeNav = document.querySelector('.nav.active[data-act="go"]');
+      if (activeNav && (activeNav.getAttribute('data-arg') === 'reports' || activeNav.getAttribute('data-arg') === 'hr')) {
+        activeNav.click();
+      }
+      return true;
     } catch (err) {
-      console.warn('HR pull from Supabase skipped:', err);
+      console.warn('HR pull from Supabase failed:', err);
+      return false;
     } finally {
       isPulling = false;
     }
@@ -4942,7 +4962,6 @@ function roleHeaderBadge() {
     }
   }
 
-  var origSetItem = window.localStorage.setItem;
   window.localStorage.setItem = function (key, value) {
     origSetItem.apply(this, arguments);
     if (key === HR_KEY && !isPulling) {
@@ -4953,13 +4972,22 @@ function roleHeaderBadge() {
     }
   };
 
-  window.addEventListener('load', function () {
-    setTimeout(pullHrFromSupabase, 500);
-  });
+  // Poll every 250ms until window.supabaseClient is ready, then pull immediately
+  var bootTries = 0;
+  var bootTimer = setInterval(function () {
+    bootTries++;
+    if (window.supabaseClient) {
+      clearInterval(bootTimer);
+      pullHrFromSupabase();
+    } else if (bootTries > 40) {
+      clearInterval(bootTimer);
+    }
+  }, 250);
 
   document.addEventListener('click', function (e) {
-    if (e.target && e.target.closest('[data-act="go"]')) {
-      setTimeout(pullHrFromSupabase, 150);
+    var navBtn = e.target && e.target.closest('[data-act="go"]');
+    if (navBtn && (navBtn.getAttribute('data-arg') === 'reports' || navBtn.getAttribute('data-arg') === 'hr')) {
+      setTimeout(pullHrFromSupabase, 100);
     }
   });
 })();
