@@ -4798,3 +4798,168 @@ function roleHeaderBadge() {
     }
   });
 })();
+
+
+/* ---- Two-Way HR Sync Between hope_erp_hr_v1 & Supabase ---- */
+(function () {
+  var HR_KEY = 'hope_erp_hr_v1';
+  var isPulling = false;
+  var pushTimer = null;
+
+  function toBool(v) {
+    return v === true || v === 'true' || v === 1;
+  }
+
+  async function pullHrFromSupabase() {
+    var db = window.supabaseClient;
+    if (!db || isPulling) return;
+    isPulling = true;
+
+    try {
+      var res = await Promise.all([
+        db.from('employee').select('*').order('empno', { ascending: true }),
+        db.from('job').select('*').order('jobcode', { ascending: true }),
+        db.from('department').select('*').order('deptcode', { ascending: true }),
+        db.from('jobhistory').select('*').order('effdate', { ascending: false })
+      ]);
+
+      var empRes = res[0], jobRes = res[1], deptRes = res[2], histRes = res[3];
+      var cur = {};
+      try { cur = JSON.parse(window.localStorage.getItem(HR_KEY) || '{}') || {}; } catch (e) {}
+
+      if (empRes && Array.isArray(empRes.data) && empRes.data.length > 0) {
+        cur.emps = empRes.data.map(function (e) {
+          var del = toBool(e.is_deleted) || toBool(e.del);
+          return Object.assign({}, e, {
+            sepdate: e.sepdate || '',
+            stamp: e.stamp || 'ADD system\n2026-10-12 09:00 AM',
+            is_deleted: del,
+            del: del
+          });
+        });
+      }
+
+      if (jobRes && Array.isArray(jobRes.data) && jobRes.data.length > 0) {
+        cur.jobs = jobRes.data.map(function (j) {
+          var del = toBool(j.is_deleted) || toBool(j.del);
+          return Object.assign({}, j, {
+            stamp: j.stamp || 'ADD system\n2026-10-12 09:00 AM',
+            is_deleted: del,
+            del: del
+          });
+        });
+      }
+
+      if (deptRes && Array.isArray(deptRes.data) && deptRes.data.length > 0) {
+        cur.depts = deptRes.data.map(function (d) {
+          var del = toBool(d.is_deleted) || toBool(d.del);
+          return Object.assign({}, d, {
+            stamp: d.stamp || 'ADD system\n2026-10-12 09:00 AM',
+            is_deleted: del,
+            del: del
+          });
+        });
+      }
+
+      if (histRes && Array.isArray(histRes.data)) {
+        cur.hist = histRes.data.map(function (h) {
+          var del = toBool(h.is_deleted) || toBool(h.del);
+          return Object.assign({}, h, {
+            stamp: h.stamp || 'ADD system\n2026-10-12 09:00 AM',
+            is_deleted: del,
+            del: del
+          });
+        });
+      }
+
+      origSetItem.call(window.localStorage, HR_KEY, JSON.stringify(cur));
+      if (window.__HR_D && typeof window.__HR_D === 'object') {
+        Object.assign(window.__HR_D, cur);
+      }
+    } catch (err) {
+      console.warn('HR pull from Supabase skipped:', err);
+    } finally {
+      isPulling = false;
+    }
+  }
+
+  async function pushHrToSupabase(rawJson) {
+    var db = window.supabaseClient;
+    if (!db || !rawJson) return;
+
+    try {
+      var data = JSON.parse(rawJson);
+      if (!data || typeof data !== 'object') return;
+
+      if (Array.isArray(data.emps) && data.emps.length > 0) {
+        var empRows = data.emps.map(function (e) {
+          var del = toBool(e.is_deleted) || toBool(e.del);
+          return {
+            empno: String(e.empno),
+            lastname: e.lastname || null,
+            firstname: e.firstname || null,
+            gender: e.gender || null,
+            birthdate: e.birthdate || null,
+            hiredate: e.hiredate || null,
+            sepdate: e.sepdate || null,
+            stamp: e.stamp || null,
+            is_deleted: del,
+            del: del
+          };
+        });
+        await db.from('employee').upsert(empRows, { onConflict: 'empno' });
+      }
+
+      if (Array.isArray(data.jobs) && data.jobs.length > 0) {
+        var jobRows = data.jobs.map(function (j) {
+          var del = toBool(j.is_deleted) || toBool(j.del);
+          return {
+            jobcode: String(j.jobcode),
+            jobdesc: j.jobdesc || null,
+            stamp: j.stamp || null,
+            is_deleted: del,
+            del: del
+          };
+        });
+        await db.from('job').upsert(jobRows, { onConflict: 'jobcode' });
+      }
+
+      if (Array.isArray(data.depts) && data.depts.length > 0) {
+        var deptRows = data.depts.map(function (d) {
+          var del = toBool(d.is_deleted) || toBool(d.del);
+          return {
+            deptcode: String(d.deptcode),
+            deptname: d.deptname || null,
+            stamp: d.stamp || null,
+            is_deleted: del,
+            del: del
+          };
+        });
+        await db.from('department').upsert(deptRows, { onConflict: 'deptcode' });
+      }
+    } catch (err) {
+      console.warn('HR push to Supabase skipped:', err);
+    }
+  }
+
+  var origSetItem = window.localStorage.setItem;
+  window.localStorage.setItem = function (key, value) {
+    origSetItem.apply(this, arguments);
+    if (key === HR_KEY && !isPulling) {
+      clearTimeout(pushTimer);
+      pushTimer = setTimeout(function () {
+        pushHrToSupabase(value);
+      }, 200);
+    }
+  };
+
+  window.addEventListener('load', function () {
+    setTimeout(pullHrFromSupabase, 500);
+  });
+
+  document.addEventListener('click', function (e) {
+    if (e.target && e.target.closest('[data-act="go"]')) {
+      setTimeout(pullHrFromSupabase, 150);
+    }
+  });
+})();
