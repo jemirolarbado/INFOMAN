@@ -1,0 +1,35 @@
+# Sprint 4 - Mid-Sprint Check & Impediment Log (S4-SM-02)
+**Project:** INFOMAN
+**Role:** Scrum Master
+**Sprint:** Sprint 4
+**Status:** Completed
+
+---
+
+## 1. Mid-Sprint Progress Check
+- **Completed / Merged:**
+  - Sprint 4 planning notes and board setup (`S4-SM-01`)
+  - Production Supabase access audit, privilege lockdown, and Owner role reassignment (`Prince` and `Derrick` promoted to Owner)
+  - Core database schema, views, functions, RLS policies, and role grants verification (`HOPE, INC.`)
+- **In Progress:**
+  - Release checklist and demo script preparation (`S4-SM-03`)
+  - Collection and tracking of final peer evaluations (`S4-SM-04`)
+  - Final sprint review, retrospective, and project report consolidation (`S4-SM-05`)
+- **Alignment Check:** Team deliverables remain on track for final project checking and formal defense following database recovery and environment stabilization.
+
+---
+
+## 2. Impediment Log
+
+| ID | Impediment / Blocker | Impact | Mitigation / Action Taken | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **IMP-01** | Production Supabase database tables, views, and functions wiped after an executed SQL script ran a `-- CLEAN RESET` (`DROP ... CASCADE`) block | Blocked database verification and risked readiness prior to final checking | Revoked unauthorized write/admin access, promoted `Prince` and `Derrick` to Owner alongside the Scrum Master, clarified script-to-Supabase execution impact, and verified clean schema/permissions | Resolved |
+| **IMP-02** | Tight final checking, exam, and formal defense schedule overlapping with Sprint 4 closeout | Compressed turnaround window for final documentation and peer evaluation collection | Prioritized critical-path deliverables (`S4-SM-01` to `S4-SM-05`) and standardized release/demo checklists | Mitigated |
+
+---
+
+## 3. Next Steps Before Sprint 4 Close
+1. Finalize the release checklist and demo walkthrough script (`S4-SM-03`).
+2. Collect and log all final peer evaluations (`S4-SM-04`).
+3. Complete the final sprint review, retrospective, and project report (`S4-SM-05`).
+4. Verify all Sprint 4 deliverables and links are updated in the `Task Plan` sheet.
