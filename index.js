@@ -382,7 +382,7 @@
     return '<button type="button" class="nav' + (on ? ' on' : '') + '" data-act="' + act + '" data-arg="' + esc(arg) + '"' + (on ? ' aria-current="page"' : '') + '>' + ic(icon) + '<span>' + esc(label) + '</span></button>';
   }
 
- function sidebar(S, active) {
+function sidebar(S, active) {
     var me = S.me, h = '<aside class="side" aria-label="Main menu">' +
       '<div class="side-brand">' + LOGO + '<span>Hope, Inc. ERP</span></div>' +
       '<div class="side-label">Modules</div>' +
@@ -407,7 +407,7 @@
       '<button type="button" class="link" data-act="logout">Sign out</button></div></aside>';
     return h;
   }
-
+  
   function shell(S, active, title, inner) {
     return '<div class="shell">' + sidebar(S, active) +
       '<main class="main">' +
