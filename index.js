@@ -4289,7 +4289,7 @@ function roleHeaderBadge() {
   }
 
   function start() {
-    if (document.querySelector('.side .nav')) restore();
+    restore();
   }
   if (H.appReady) start();
   else document.addEventListener('hope:ready', start, { once: true });
