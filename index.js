@@ -4689,3 +4689,100 @@ function roleHeaderBadge() {
     }
   });
 })();
+
+
+/* ---- Sales & Sprint 2 Cache Sync From Supabase ---- */
+(function () {
+  var S2_KEY = 'hope_erp_s2_v1';
+  var S4_KEY = 'hope_erp_s4_v1';
+
+  async function syncSalesAndCatalogFromSupabase() {
+    var db = window.supabaseClient;
+    if (!db) return;
+
+    try {
+      var results = await Promise.all([
+        db.from('customer').select('*').order('custno', { ascending: true }),
+        db.from('product').select('*').order('prodcode', { ascending: true }),
+        db.from('pricehist').select('*').order('effdate', { ascending: false }),
+        db.from('sales').select('*').order('transno', { ascending: false }),
+        db.from('salesdetail').select('*')
+      ]);
+
+      var custRes = results[0];
+      var prodRes = results[1];
+      var priceRes = results[2];
+      var salesRes = results[3];
+      var detailRes = results[4];
+
+      // 1. Hydrate hope_erp_s2_v1 so getSalesDataStore() sees all 86+ customers, products & prices
+      if (custRes && Array.isArray(custRes.data) && custRes.data.length > 0) {
+        var s2 = {};
+        try { s2 = JSON.parse(window.localStorage.getItem(S2_KEY) || '{}') || {}; } catch (e) {}
+
+        s2.customers = custRes.data.map(function (c) {
+          return Object.assign({}, c, {
+            is_deleted: Boolean(c.is_deleted || c.del),
+            del: Boolean(c.del || c.is_deleted)
+          });
+        });
+
+        if (prodRes && Array.isArray(prodRes.data) && prodRes.data.length > 0) {
+          s2.products = prodRes.data.map(function (p) {
+            return Object.assign({}, p, {
+              is_deleted: Boolean(p.is_deleted || p.del),
+              del: Boolean(p.del || p.is_deleted)
+            });
+          });
+        }
+
+        if (priceRes && Array.isArray(priceRes.data)) {
+          s2.prices = priceRes.data.map(function (pr) {
+            return Object.assign({}, pr, {
+              is_deleted: Boolean(pr.is_deleted || pr.del),
+              del: Boolean(pr.del || pr.is_deleted)
+            });
+          });
+        }
+
+        try { window.localStorage.setItem(S2_KEY, JSON.stringify(s2)); } catch (e) {}
+      }
+
+      // 2. Hydrate hope_erp_s4_v1 so Sales Management keeps saved sales (like TR000125) across reloads
+      if (salesRes && Array.isArray(salesRes.data) && salesRes.data.length > 0) {
+        var s4 = {};
+        try { s4 = JSON.parse(window.localStorage.getItem(S4_KEY) || '{}') || {}; } catch (e) {}
+
+        s4.sales = salesRes.data.map(function (s) {
+          return Object.assign({}, s, {
+            is_deleted: Boolean(s.is_deleted || s.del),
+            del: Boolean(s.del || s.is_deleted)
+          });
+        });
+
+        if (detailRes && Array.isArray(detailRes.data)) {
+          s4.details = detailRes.data.map(function (d) {
+            return Object.assign({}, d, {
+              is_deleted: Boolean(d.is_deleted || d.del),
+              del: Boolean(d.del || d.is_deleted)
+            });
+          });
+        }
+
+        try { window.localStorage.setItem(S4_KEY, JSON.stringify(s4)); } catch (e) {}
+      }
+    } catch (err) {
+      console.warn('Supabase Sprint 2/4 sync skipped:', err);
+    }
+  }
+
+  window.addEventListener('load', function () {
+    setTimeout(syncSalesAndCatalogFromSupabase, 600);
+  });
+
+  document.addEventListener('click', function (e) {
+    if (e.target && (e.target.closest('[data-a="nav"]') || e.target.closest('[data-s4]'))) {
+      setTimeout(syncSalesAndCatalogFromSupabase, 250);
+    }
+  });
+})();
