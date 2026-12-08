@@ -4974,6 +4974,22 @@ window.addEventListener('click', function (e) {
           };
         });
         await db.from('department').upsert(deptRows, { onConflict: 'deptcode' });
+        if (Array.isArray(data.hist) && data.hist.length > 0) {
+        var histRows = data.hist.map(function (h) {
+          var del = toBool(h.is_deleted) || toBool(h.del);
+          return {
+            empno: String(h.empno),
+            jobcode: String(h.jobcode),
+            effdate: String(h.effdate),
+            salary: Number(h.salary || 0),
+            deptcode: String(h.deptcode),
+            stamp: h.stamp || null,
+            is_deleted: del,
+            del: del
+          };
+        });
+        await db.from('jobhistory').upsert(histRows, { onConflict: 'empno,effdate' });
+      }
       }
     } catch (err) {
       console.warn('HR push to Supabase skipped:', err);
