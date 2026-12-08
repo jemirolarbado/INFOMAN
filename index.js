@@ -1272,19 +1272,31 @@ async function doGoogleAuth() {
         go('landing');
         break;
       case 'filter': S.filter = arg; render(); break;
-      case 'approve': quickStatus(id, 'Active'); break;
-      case 'disapprove': quickStatus(id, 'Disapproved'); break;
-      case 'block': quickStatus(id, 'Blocked'); break;
-      case 'unblock': quickStatus(id, 'Active'); break;
-      case 'edit': openModal({ type: 'edit', id: id }); break;
-      case 'rights': openModal({ type: 'rights', id: id }); break;
+      case 'approve':
+      case 'disapprove':
+      case 'block':
+      case 'unblock':
+      case 'edit':
+      case 'rights':
       case 'delete':
-        var delTarget = H.byId(S.users, id);
-        if (!S.me || !delTarget || !H.canDelete(S.me, delTarget)) { deny(); break; }
-        openModal({ type: 'delete', id: id });
-        var delCancel = appEl.querySelector('[data-delete-cancel]');
-        if (delCancel) delCancel.focus();
+      case 'confirmdelete': {
+        var id = Number(arg) || arg;
+        if (act === 'approve') quickStatus(id, 'Active');
+        else if (act === 'disapprove') quickStatus(id, 'Disapproved');
+        else if (act === 'block') quickStatus(id, 'Blocked');
+        else if (act === 'unblock') quickStatus(id, 'Active');
+        else if (act === 'edit') openModal({ type: 'edit', id: id });
+        else if (act === 'rights') openModal({ type: 'rights', id: id });
+        else if (act === 'delete') {
+          var delTarget = H.byId(S.users, id);
+          if (!S.me || !delTarget || !H.canDelete(S.me, delTarget)) { deny(); break; }
+          openModal({ type: 'delete', id: id });
+          var delCancel = appEl.querySelector('[data-delete-cancel]');
+          if (delCancel) delCancel.focus();
+        }
+        else if (act === 'confirmdelete') deleteAccount(id, el);
         break;
+      }
       case 'confirmdelete': deleteAccount(id, el); break;
       case 'myrights': openModal({ type: 'myrights', id: S.me.id }); break;
       case 'close': closeModal(); break;
