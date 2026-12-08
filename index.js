@@ -4921,90 +4921,95 @@ window.addEventListener('click', function (e) {
     }
   }
 
-  async function pushHrToSupabase(rawJson) {
-    var db = window.supabaseClient;
-    if (!db || !rawJson) return;
+async function pushHrToSupabase(rawJson) {
+      var db = window.supabaseClient;
+      if (!db || !rawJson) return;
 
-    try {
-      var data = JSON.parse(rawJson);
-      if (!data || typeof data !== 'object') return;
+      try {
+        var data = JSON.parse(rawJson);
+        if (!data || typeof data !== 'object') return;
 
-      if (Array.isArray(data.emps) && data.emps.length > 0) {
-        var empRows = data.emps.map(function (e) {
-          var del = toBool(e.is_deleted) || toBool(e.del);
-          return {
-            empno: String(e.empno),
-            lastname: e.lastname || null,
-            firstname: e.firstname || null,
-            gender: e.gender || null,
-            birthdate: e.birthdate || null,
-            hiredate: e.hiredate || null,
-            sepdate: e.sepdate || null,
-            stamp: e.stamp || null,
-            is_deleted: del,
-            del: del
-          };
-        });
-        await db.from('employee').upsert(empRows, { onConflict: 'empno' });
-      }
+        var emps = data.emps || data.employees || (data.hr && data.hr.emps);
+        var jobs = data.jobs || (data.hr && data.hr.jobs);
+        var depts = data.depts || data.departments || (data.hr && data.hr.depts);
+        var hist = data.hist || data.jobhistory || (data.hr && data.hr.hist);
 
-      if (Array.isArray(data.jobs) && data.jobs.length > 0) {
-        var jobRows = data.jobs.map(function (j) {
-          var del = toBool(j.is_deleted) || toBool(j.del);
-          return {
-            jobcode: String(j.jobcode),
-            jobdesc: j.jobdesc || null,
-            stamp: j.stamp || null,
-            is_deleted: del,
-            del: del
-          };
-        });
-        await db.from('job').upsert(jobRows, { onConflict: 'jobcode' });
-      }
+        if (Array.isArray(emps) && emps.length > 0) {
+          var empRows = emps.map(function (e) {
+            var del = toBool(e.is_deleted) || toBool(e.del);
+            return {
+              empno: String(e.empno),
+              lastname: e.lastname || null,
+              firstname: e.firstname || null,
+              gender: e.gender || null,
+              birthdate: (e.birthdate && String(e.birthdate).trim()) ? String(e.birthdate).trim() : null,
+              hiredate: (e.hiredate && String(e.hiredate).trim()) ? String(e.hiredate).trim() : null,
+              sepdate: (e.sepdate && String(e.sepdate).trim()) ? String(e.sepdate).trim() : null,
+              stamp: e.stamp || null,
+              is_deleted: del,
+              del: del
+            };
+          });
+          await db.from('employee').upsert(empRows, { onConflict: 'empno' });
+        }
 
-      if (Array.isArray(data.depts) && data.depts.length > 0) {
-        var deptRows = data.depts.map(function (d) {
-          var del = toBool(d.is_deleted) || toBool(d.del);
-          return {
-            deptcode: String(d.deptcode),
-            deptname: d.deptname || null,
-            stamp: d.stamp || null,
-            is_deleted: del,
-            del: del
-          };
-        });
-        await db.from('department').upsert(deptRows, { onConflict: 'deptcode' });
-        if (Array.isArray(data.hist) && data.hist.length > 0) {
-        var histRows = data.hist.map(function (h) {
-          var del = toBool(h.is_deleted) || toBool(h.del);
-          return {
-            empno: String(h.empno),
-            jobcode: String(h.jobcode),
-            effdate: String(h.effdate),
-            salary: Number(h.salary || 0),
-            deptcode: String(h.deptcode),
-            stamp: h.stamp || null,
-            is_deleted: del,
-            del: del
-          };
-        });
-        await db.from('jobhistory').upsert(histRows, { onConflict: 'empno,effdate' });
+        if (Array.isArray(jobs) && jobs.length > 0) {
+          var jobRows = jobs.map(function (j) {
+            var del = toBool(j.is_deleted) || toBool(j.del);
+            return {
+              jobcode: String(j.jobcode),
+              jobdesc: j.jobdesc || null,
+              is_deleted: del,
+              del: del
+            };
+          });
+          await db.from('job').upsert(jobRows, { onConflict: 'jobcode' });
+        }
+
+        if (Array.isArray(depts) && depts.length > 0) {
+          var deptRows = depts.map(function (d) {
+            var del = toBool(d.is_deleted) || toBool(d.del);
+            return {
+              deptcode: String(d.deptcode),
+              deptname: d.deptname || null,
+              is_deleted: del,
+              del: del
+            };
+          });
+          await db.from('department').upsert(deptRows, { onConflict: 'deptcode' });
+        }
+
+        if (Array.isArray(hist) && hist.length > 0) {
+          var histRows = hist.map(function (h) {
+            var del = toBool(h.is_deleted) || toBool(h.del);
+            return {
+              empno: String(h.empno),
+              jobcode: String(h.jobcode),
+              effdate: (h.effdate && String(h.effdate).trim()) ? String(h.effdate).trim() : null,
+              salary: Number(h.salary || 0),
+              deptcode: String(h.deptcode),
+              stamp: h.stamp || null,
+              is_deleted: del,
+              del: del
+            };
+          });
+          var histRes = await db.from('jobhistory').upsert(histRows, { onConflict: 'empno,effdate' });
+          if (histRes.error) console.warn('jobhistory upsert error:', histRes.error);
+        }
+      } catch (err) {
+        console.warn('HR push to Supabase skipped:', err);
       }
-      }
-    } catch (err) {
-      console.warn('HR push to Supabase skipped:', err);
     }
-  }
-
-  window.localStorage.setItem = function (key, value) {
-    origSetItem.apply(this, arguments);
-    if (key === HR_KEY && !isPulling) {
-      clearTimeout(pushTimer);
-      pushTimer = setTimeout(function () {
-        pushHrToSupabase(value);
-      }, 200);
-    }
-  };
+  
+window.localStorage.setItem = function (key, value) {
+      origSetItem.apply(this, arguments);
+      if ((key === HR_KEY || key === 'hope_erp_s4_v1' || key === 'hope_erp_sprint4_v1') && !isPulling) {
+        clearTimeout(pushTimer);
+        pushTimer = setTimeout(function () {
+          pushHrToSupabase(value);
+        }, 200);
+      }
+    };
 
   // Poll every 250ms until window.supabaseClient is ready, then pull immediately
   var bootTries = 0;
