@@ -4979,22 +4979,45 @@ async function pushHrToSupabase(rawJson) {
           await db.from('department').upsert(deptRows, { onConflict: 'deptcode' });
         }
 
-        if (Array.isArray(hist) && hist.length > 0) {
-          var histRows = hist.map(function (h) {
-            var del = toBool(h.is_deleted) || toBool(h.del);
-            return {
-              empno: String(h.empno),
-              jobcode: String(h.jobcode),
-              effdate: (h.effdate && String(h.effdate).trim()) ? String(h.effdate).trim() : null,
-              salary: Number(h.salary || 0),
-              deptcode: String(h.deptcode),
-              stamp: h.stamp || null,
-              is_deleted: del,
-              del: del
-            };
-          });
-          var histRes = await db.from('jobhistory').upsert(histRows, { onConflict: 'empno,effdate' });
-          if (histRes.error) console.warn('jobhistory upsert error:', histRes.error);
+       if (Array.isArray(hist) && hist.length > 0) {
+          var hireMap = {};
+          if (Array.isArray(emps)) {
+            emps.forEach(function (e) {
+              if (e && e.empno && e.hiredate) {
+                hireMap[String(e.empno)] = String(e.hiredate).trim();
+              }
+            });
+          }
+
+          var histRows = hist
+            .filter(function (h) {
+              if (!h || !h.empno || !h.effdate) return false;
+              var eff = String(h.effdate).trim();
+              var hire = hireMap[String(h.empno)];
+              return !hire || eff >= hire;
+            })
+            .map(function (h) {
+              var del = toBool(h.is_deleted) || toBool(h.del);
+              return {
+                empno: String(h.empno),
+                jobcode: String(h.jobcode),
+                effdate: String(h.effdate).trim(),
+                salary: Number(h.salary || 0),
+                deptcode: String(h.deptcode),
+                stamp: h.stamp || null,
+                is_deleted: del,
+                del: del
+              };
+            });
+
+          if (histRows.length > 0) {
+            var histRes = await db.from('jobhistory').upsert(histRows, { onConflict: 'empno,effdate' });
+            if (histRes.error) {
+              for (var i = 0; i < histRows.length; i++) {
+                await db.from('jobhistory').upsert([histRows[i]], { onConflict: 'empno,effdate' });
+              }
+            }
+          }
         }
       } catch (err) {
         console.warn('HR push to Supabase skipped:', err);
